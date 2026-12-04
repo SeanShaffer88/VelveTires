@@ -20,12 +20,23 @@ for(const [width,height]of[[320,480],[390,844],[844,390],[1440,900]])test(`contr
   for(const id of['tools-back','tools-ride-tab','tools-journal-tab']){const control=page.locator('#'+id),box=await control.boundingBox();expect(box).toBeTruthy();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.y).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width+1);expect(box.y+box.height).toBeLessThanOrEqual(height+1);}
   await back(page);await page.locator('#pause').click();await expect(page.locator('#resume')).toBeVisible();await frozen(page);
 });
-test('weather, reduced motion, free look and quality use bounded renderer resources',async({context,page})=>{
+test('free look clamps, keyboard and pointer input, and manual recentering',async({context,page})=>{
   await seedStorage(context,{[APP_KEY]:savedRide()});await openGame(page);await begin(page);await tools(page);await page.locator('#look-toggle').click();for(let i=0;i<8;i++)await page.locator('#look-right').click();for(let i=0;i<4;i++)await page.locator('#look-up').click();let s=await snapshot(page);expect(s.experience.look.yaw).toBeCloseTo(Math.PI/3);expect(s.experience.look.pitch).toBeCloseTo(Math.PI/9);await page.locator('#look-center').click();await back(page);await page.keyboard.down('KeyL');try{await until(page,s=>s.experience.look.yaw>.1,'Keyboard free look');}finally{await page.keyboard.up('KeyL');}const viewport=page.viewportSize();await page.mouse.move(viewport.width*.4,viewport.height*.3);await page.mouse.down();await page.mouse.move(viewport.width*.6,viewport.height*.2,{steps:4});await page.mouse.up();await until(page,s=>s.experience.look.pitch>0,'Pointer free look');
   await page.locator('#world canvas').click();await page.keyboard.down('ArrowRight');await until(page,s=>!s.experience.lookActive&&s.experience.look.yaw===0,'Driving input recenters look');await page.keyboard.up('ArrowRight');
-  for(const mode of['rain','snow','fog','clear']){await tools(page);await page.locator('#weather-mode').selectOption(mode);s=await snapshot(page);expect(s.graphics.weather.profile).toEqual(s.experience.weather);expect(s.experience.weather[mode]).toBe(1);expect(s.graphics.weather.rainSegments).toBeLessThanOrEqual(1024);expect(s.graphics.weather.snowFlakes).toBeLessThanOrEqual(512);await back(page);budget((await snapshot(page)).graphics);}
+});
+test('all four weather profiles use bounded renderer resources',async({context,page})=>{
+  await seedStorage(context,{[APP_KEY]:savedRide()});await openGame(page);await begin(page);
+  for(const mode of['rain','snow','fog','clear']){await tools(page);await page.locator('#weather-mode').selectOption(mode);const s=await snapshot(page);expect(s.graphics.weather.profile).toEqual(s.experience.weather);expect(s.experience.weather[mode]).toBe(1);expect(s.graphics.weather.rainSegments).toBeLessThanOrEqual(1024);expect(s.graphics.weather.snowFlakes).toBeLessThanOrEqual(512);await back(page);budget((await snapshot(page)).graphics);}
+});
+test('reduced motion stops rain and recenters enabled free look',async({context,page})=>{
+  await seedStorage(context,{[APP_KEY]:savedRide()});await openGame(page);await begin(page);
   await tools(page);await page.locator('#weather-mode').selectOption('rain');await page.locator('#look-toggle').click();await page.locator('#look-right').click();await back(page);await configure(page,{reducedMotion:true});expect((await snapshot(page)).graphics.weather.rainSegments).toBe(0);expect((await snapshot(page)).experience.look).toEqual({yaw:0,pitch:0});expect((await snapshot(page)).experience.lookActive).toBe(false);await configure(page,{reducedMotion:false});
-  const high=[],low=[];for(let i=0;i<3;i++){await configure(page,{quality:'low'});s=await snapshot(page);budget(s.graphics,false);low.push([s.graphics.geometries,s.graphics.textures]);await configure(page,{quality:'high'});s=await snapshot(page);budget(s.graphics);high.push([s.graphics.geometries,s.graphics.textures]);}expect(high[1]).toEqual(high[2]);expect(low[1]).toEqual(low[2]);
+});
+test('high and low quality resources plateau after both weather pools warm',async({context,page})=>{
+  await seedStorage(context,{[APP_KEY]:savedRide()});await openGame(page);await begin(page);
+  // The previous combined case visited both particle pools before comparing quality resources.
+  for(const mode of['snow','rain']){await tools(page);await page.locator('#weather-mode').selectOption(mode);await back(page);}
+  const high=[],low=[];for(let i=0;i<3;i++){await configure(page,{quality:'low'});let s=await snapshot(page);budget(s.graphics,false);low.push([s.graphics.geometries,s.graphics.textures]);await configure(page,{quality:'high'});s=await snapshot(page);budget(s.graphics);high.push([s.graphics.geometries,s.graphics.textures]);}expect(high[1]).toEqual(high[2]);expect(low[1]).toEqual(low[2]);
 });
 
 test.describe('emulated mobile touch input',()=>{
