@@ -36,6 +36,8 @@ Keep exit codes, failed assertions, and environment details. Deliberately induce
 
 ### Reproduce the Software CI Backend
 
+CI builds and packages on Windows 2025, then transfers that exact `dist/` to Ubuntu 24.04 for all 46 functional browser cases. Both jobs check out the same event SHA. An outside-payload manifest verifies the complete asset paths, sizes, SHA256 hashes, source SHA, and version before browser execution; Ubuntu never rebuilds the assets. Installed Chrome is used without a browser installer. This Linux software-rendering job provides functional evidence only; Windows Chrome with the recorded RTX backend, extracted-package checks, and ten-minute cruise remains the qualification target. Linux user support and hardware performance are not established by this job.
+
 `VELVETIRES_TEST_SOFTWARE=1` selects CI's explicit ANGLE/SwiftShader CPU backend in installed Chrome with an 800×600 default raster profile. Native runs retain 1440×900; explicit layout cases keep their declared sizes, and actual viewport/backend evidence is recorded. In PowerShell, preserve your previous environment value:
 
 ```powershell
