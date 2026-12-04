@@ -4,3 +4,4 @@ artifacts/
 work/
 playwright-report/
 test-results/
+android/.local/
