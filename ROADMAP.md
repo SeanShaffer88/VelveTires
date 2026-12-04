@@ -17,19 +17,19 @@ These milestones were delivered through `0.4.1-alpha.1`. Their recorded evidence
 
 ## Required Beta Gates
 
-The controller records results against frozen source and delivered artifacts. Local results are summarized in [qualification evidence](docs/beta-readiness-evidence.md). Hosted CI and final delivery gates remain pending; the candidate is not yet beta-qualified.
+All beta gates are complete as of qualified runtime commit `4d14a2913aaec7d05baadd1247ecbb690d47e9e1`. Results are summarized in [qualification evidence](docs/beta-readiness-evidence.md). Refreshed delivery archives, checksums, and their audit are recorded in the external delivery report.
 
 | Gate | Status | Required evidence |
 | --- | --- | --- |
-| B1: Repeatable checks | Local pass; hosted CI pending | 73 unit checks, static checks for 19 JavaScript files, production build, committed browser suite using installed Chrome |
-| B2: Core browser behavior | Local pass; hosted CI pending | All 46 native browser cases and all 46 explicit-software cases passed locally; hosted software profile still pending |
-| B3: Observed blocker fixes | Local pass; final review pending | Named Settings dialog and pause-overlay keyboard containment; targeted checks and full local suite passed |
+| B1: Repeatable checks | Complete | 78 unit checks, static checks for twenty JavaScript files, production build, committed installed-Chrome browser suite |
+| B2: Core browser behavior | Complete on recorded setups | All 49 native extracted-package cases passed in 45.2 seconds; all 49 hosted functional cases passed |
+| B3: Observed blocker fixes | Complete | Named Settings dialog and pause-overlay keyboard containment; targeted/full checks and independent review passed |
 | B4: Extended cruise | Complete on recorded setup | Independent 600.294-second actual Chrome cruise; 8.361 km, eight districts, bounded graphics/audio resources |
-| B5: Documentation and provenance | Local pass; final artifact review pending | Support/testing/rollback docs, pinned dependencies, shipped Three.js license, point-in-time advisory review; inventory evidence limits disclosed |
-| B6: Final portable and source artifacts | Pending | Candidate version, independent extraction/launch, source snapshot, hashes, and source correspondence |
-| B7: Independent sign-off and CI | Pending | Final source/artifact/evidence review, passing PR and merged-main CI |
+| B5: Documentation and provenance | Complete | Support/testing/rollback docs, pinned dependencies, shipped Three.js license, point-in-time advisory review; inventory evidence limits disclosed |
+| B6: Portable and source correspondence | Complete | Portable/source correspondence independently checked; refreshed delivery archives and checksums recorded in the external delivery report |
+| B7: Independent sign-off and CI | Complete | Independent source/artifact/evidence review; [PR CI](https://github.com/SeanShaffer88/VelveTires/actions/runs/47400682628) and [merged-main CI](https://github.com/SeanShaffer88/VelveTires/actions/runs/47402078463) passed |
 
-Mark beta readiness complete only after every gate passes. `0.5.0-beta.1` metadata identifies the candidate under qualification, not a passed gate or stable release. No tag or public release is part of this implementation pass.
+`0.5.0-beta.1` identifies the qualified beta application. This documentation-only closeout preserves the application payload and follows the normal CI gate; no future closeout CI result is claimed here. No stable release or tag is claimed.
 
 ## Qualification Boundaries
 
