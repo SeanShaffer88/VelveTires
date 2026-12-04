@@ -19,6 +19,11 @@ function archGeometry(frame=false){
   if(frame){const hole=new THREE.Path();hole.moveTo(-.36,.1);hole.lineTo(.36,.1);hole.lineTo(.36,.64);hole.quadraticCurveTo(.31,.81,0,1.0);hole.quadraticCurveTo(-.31,.81,-.36,.64);hole.closePath();s.holes.push(hole);}
   return new THREE.ShapeGeometry(s,3);
 }
+export function residentLandmark(metadata,geometry,origin){
+  if(!geometry||!Number.isFinite(geometry.radius)||geometry.radius<=0||!['x','y','z'].every(key=>Number.isFinite(geometry.anchor?.[key])))throw new Error('A resident landmark needs a finite geometry anchor and positive radius.');
+  const anchor=Object.freeze({x:geometry.anchor.x-origin.x,y:geometry.anchor.y,z:geometry.anchor.z+origin.distance});
+  return Object.freeze({id:metadata.id,routeSeed:metadata.routeSeed,chunk:metadata.chunk,kind:metadata.kind,districtIndex:metadata.districtIndex,variant:metadata.variant,distance:metadata.distance,anchor,radius:geometry.radius});
+}
 export class GothicScenery {
   constructor(scene){
     this.scene=scene;this.geometries=[];this.materials=[];this.textures=[];this.meshes=[];this.matrix=new THREE.Object3D();this.color=new THREE.Color();this.counts={};
@@ -79,7 +84,7 @@ export class GothicScenery {
   inPlaza(at,side){return this.plazas?.some(plaza=>(plaza.side===0||plaza.side===side)&&Math.abs(at-plaza.at)<=60)||false;}
   rebuild(distance,routeSeed,origin){
     this.routeSeed=routeSeed;this.origin=origin;this.landmarkCounts={};this.districtCounts={};this.maxInstanceCoordinate=0;
-    for(const name in this.counts)this.counts[name]=0;const chunk=Math.floor(distance/LENGTH);
+    const resident=[];for(const name in this.counts)this.counts[name]=0;const chunk=Math.floor(distance/LENGTH);
     // Scan beyond the visible window so a landmark's plaza also clears neighboring chunks.
     // Plaza membership depends only on absolute seeded world placement, never on the camera.
     this.plazas=[];
@@ -126,10 +131,14 @@ export class GothicScenery {
         }
       }
       this.districtProps(s,district,seedSegment);
-      if(feature.landmark!=='none'){this.landmarkVariant(s+23,feature.landmark,seedSegment,district);this.landmarkCounts[feature.landmark]=(this.landmarkCounts[feature.landmark]||0)+1;}
+      if(feature.landmark!=='none'){
+        const geometry=this.landmarkVariant(s+23,feature.landmark,seedSegment,district);
+        resident.push(residentLandmark({id:`${routeSeed}:${segment}`,routeSeed,chunk:segment,kind:feature.landmark,districtIndex:district,variant:feature.variant,distance:s+23},geometry,origin));
+        this.landmarkCounts[feature.landmark]=(this.landmarkCounts[feature.landmark]||0)+1;
+      }
     }
     for(const name in this.counts){const mesh=this[name];mesh.count=this.counts[name];mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
-    this.wires.geometry.attributes.position.needsUpdate=true;this.wires.geometry.setDrawRange(0,wireCount/3);this.windowCount=this.counts.windows;
+    this.wires.geometry.attributes.position.needsUpdate=true;this.wires.geometry.setDrawRange(0,wireCount/3);this.windowCount=this.counts.windows;return Object.freeze(resident);
   }
   tree(at,side,seed){
     if(this.inPlaza(at,side))return;
@@ -160,37 +169,39 @@ export class GothicScenery {
     this.add('cornices',x,height-5,z,6.6,.55,6.6);this.add('cornices',x,height-12,z,6.4,.4,6.4);
     this.rose(x,height-8,z+3.06,2.05,seed);this.add('roseSpokes',x,height-7.5,z+3.12,.13,1.3,1);this.add('roseSpokes',x+.48,height-8.15,z+3.13,1,.13,1);
     this.facade(x,height*.2,z+3.04,0,1.3,4,seed);
+    return {anchor:{x,y:height-8,z:z+3.06},radius:2.05};
   }
   landmarkVariant(at,type,seed,district){
     const side=seed%2?1:-1,x=this.center(at)+side*29,z=-at;
-    if(type==='cathedral'){this.landmark(at,seed);return;}
-    if(type==='clocktower'){this.clocktower(at,seed);return;}
+    if(type==='cathedral')return this.landmark(at,seed);
+    if(type==='clocktower')return this.clocktower(at,seed);
     if(type==='conservatory'){
       this.add('bodies',x,2.5,z,18,5,16);this.add('glassDomes',x,5,z,11,10,9);
       for(const offset of[-5,0,5])this.add('archRibs',x+offset,5,z,Math.sqrt(121-offset*offset),10,.35,Math.PI/2);
       this.add('ironwork',x,5,z,22,.2,18);this.facade(x,1,z+8.06,0,3,4,seed);
-      for(const sign of[-1,1])this.tree(at+sign*17,side,seed+sign+5);return;
+      for(const sign of[-1,1])this.tree(at+sign*17,side,seed+sign+5);return {anchor:{x,y:10,z},radius:11};
     }
     if(type==='observatory'){
       this.add('bodies',x,10,z,18,20,18);this.add('domes',x,20,z,11,10,11);this.add('cornices',x,20,z,22,.6,22);
       this.add('orbits',x,38,z,7,7,7,.3,.2,.9);this.add('orbits',x,38,z,7,7,7,-.4,.1,-.8);this.add('planets',x,38,z,1.9,1.9,1.9);this.add('finials',x,30,z,.4,9,.4);
-      for(const sign of[-1,1])this.facade(x+sign*5,8,z+9.05,0,2,5,seed);return;
+      for(const sign of[-1,1])this.facade(x+sign*5,8,z+9.05,0,2,5,seed);return {anchor:{x,y:38,z},radius:7};
     }
     if(type==='viaduct'){
-      if(district===1){for(const sign of[-1,1]){const bx=this.center(at)+sign*16.6;this.add('cornices',bx,.6,z,9.8,.5,4.2);this.add('archRibs',bx,-.8,z+2.2,4.7,2.1,.6);for(const zz of[-1.8,1.8]){this.add('ironwork',bx,1.45,z+zz,9.7,.08,.08);for(let j=0;j<7;j++)this.add('ironwork',bx-4.4+j*1.45,1,z+zz,.055,1.1,.055);}}return;}
+      if(district===1){for(const sign of[-1,1]){const bx=this.center(at)+sign*16.6;this.add('cornices',bx,.6,z,9.8,.5,4.2);this.add('archRibs',bx,-.8,z+2.2,4.7,2.1,.6);for(const zz of[-1.8,1.8]){this.add('ironwork',bx,1.45,z+zz,9.7,.08,.08);for(let j=0;j<7;j++)this.add('ironwork',bx-4.4+j*1.45,1,z+zz,.055,1.1,.055);}}return {anchor:{x:this.center(at)+side*16.6,y:1.0,z},radius:4.9};}
       for(const sign of[-1,1])for(let j=0;j<3;j++){const a=at+(j-1)*12,xx=this.center(a)+sign*20;this.add('archRibs',xx,3,-a,5.1,10,1.5,-sign*Math.PI/2);this.add('buttresses',xx,4,-a+6,.9,8,1.4);this.add('cornices',xx,14,-a,2,1.1,13);}
-      return;
+      return {anchor:{x:this.center(at)+side*20,y:8,z},radius:15};
     }
     if(type==='memorial'){
       this.add('bodies',x,5,z,12,10,14);this.add('roofs',x,14,z,10,8,11);this.facade(x,1,z+7.05,0,3,7,seed);this.add('towers',x+side*7,13,z-4,1.8,26,1.8);this.add('spires',x+side*7,30,z-4,2.5,8,2.5);
-      for(let j=0;j<6;j++){this.add('memorials',x-7+j*2.5,1,z+11,.8,2,.5);}return;
+      for(let j=0;j<6;j++){this.add('memorials',x-7+j*2.5,1,z+11,.8,2,.5);}return {anchor:{x,y:4.5,z:z+7.05},radius:6};
     }
     if(type==='fountain'){
       this.add('towers',x,.35,z,4,.7,4);this.add('domes',x,.7,z,3.2,1.0,3.2);this.add('ironwork',x,3,z,.3,5,.3);this.add('planets',x,5.6,z,.55,.55,.55);
-      for(const sign of[-1,1])this.add('orbits',x,3,z,2.1,2.1,2.1,sign*.4,.3,sign*.7);return;
+      for(const sign of[-1,1])this.add('orbits',x,3,z,2.1,2.1,2.1,sign*.4,.3,sign*.7);return {anchor:{x,y:5.6,z},radius:2.1};
     }
     // Quiet open arcade stays entirely outside the riding corridor.
     for(let j=0;j<4;j++){const a=at+(j-1.5)*8,xx=this.center(a)+side*23;this.add('archRibs',xx,1,-a,3.6,7,.7,-side*Math.PI/2);this.add('buttresses',xx,3,-a+4,.6,6,1);this.add('cornices',xx,9,-a,3,.6,8.5);}
+    return {anchor:{x:this.center(at)+side*23,y:5,z},radius:15};
   }
   landmark(at,seed){
     const side=seed%2?1:-1,x=this.center(at)+side*29,z=-at,height=36;
@@ -200,6 +211,7 @@ export class GothicScenery {
     for(const sideOffset of [-10,-5,5,10]){this.add('buttresses',x+sideOffset,14,z+9.1,.7,28,2);this.add('finials',x+sideOffset,31,z+9.1,.7,6,.7);}
     // Clocktower face uses the same luminous dial geometry, with dark hands.
     const clockX=x+side*17;this.add('bodies',clockX,24,z-6,6,48,6);this.add('roofs',clockX,55,z-6,5,14,5);this.rose(clockX,41,z-2.94,2.0,seed);this.add('roseSpokes',clockX,41.45,z-2.89,.12,1.1,1);this.add('roseSpokes',clockX+.5,40.8,z-2.88,1.0,.13,1);
+    return {anchor:{x,y:29,z:z+9.1},radius:3.6};
   }
   update(distance,quality){for(let i=0;i<2;i++){const side=i?1:-1,at=distance+8;this.warmLights[i].position.set(this.center(at)+side*9.8-this.origin.x,5.6,this.origin.distance-at);this.warmLights[i].intensity=quality==='low'?15:32;}}
   diagnostics(){return{windows:this.windowCount,buildings:this.counts.bodies,instances:Object.values(this.counts).reduce((a,b)=>a+b,0),landmarks:{...this.landmarkCounts},districtChunks:{...this.districtCounts},originChunk:this.origin.chunk,maxInstanceCoordinate:this.maxInstanceCoordinate};}

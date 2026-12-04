@@ -35,3 +35,6 @@ The approved 0.2.0-alpha.1 visual upgrade is specified in [docs/graphics-upgrade
 
 ## Endless Journey
 The approved 0.3.0-alpha.1 upgrade is specified in [docs/endless-spec.md](docs/endless-spec.md). Existing driving rates and comfort behavior remain unchanged. Version-1 progress/preferences are preserved during migration; future records and failed recovery evidence remain read-only.
+
+## Serene Ride Tools
+The approved 0.4.0-alpha.1 scope is in [docs/serene-spec.md](docs/serene-spec.md). It integrates only the reviewed eight-file Journey feature patch, calm weather, explicit bounded free look/local photos, and a recent metadata-only postcard journal. Core world/simulation/settings remain unchanged. The original desktop/mobile Ride Tools mockup was shown before visual implementation.
