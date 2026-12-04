@@ -69,9 +69,29 @@ try {
  Invoke-Tool $javac (@('--release','8','-encoding','UTF-8','-classpath',$platform,'-d',$classes)+$sources)
  $classesJar=Join-Path $work 'classes.jar';Invoke-Tool $jar @('--create','--file',$classesJar,'-C',$classes,'.')
  Invoke-Tool $java @('-cp',$d8,'com.android.tools.r8.D8','--min-api','26','--lib',$platform,'--output',$dex,$classesJar)
- $unsigned=Join-Path $work 'unsigned.apk';Invoke-Tool $aapt @('link','-I',$platform,'--manifest',(Join-Path $PSScriptRoot 'AndroidManifest.xml'),'-A',$staging,'-o',$unsigned)
+ $unsigned=Join-Path $work 'unsigned.apk';Invoke-Tool $aapt @('link','-I',$platform,'--manifest',(Join-Path $PSScriptRoot 'AndroidManifest.xml'),'-o',$unsigned)
  $archive=[IO.Compression.ZipFile]::Open($unsigned,[IO.Compression.ZipArchiveMode]::Update)
- try{$null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Join-Path $dex 'classes.dex'),'classes.dex',[IO.Compression.CompressionLevel]::Optimal)}finally{$archive.Dispose()}
+ $assetEntries=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+ try {
+  foreach($file in Get-ChildItem -LiteralPath $staging -File -Recurse){
+   $entry='assets/'+[IO.Path]::GetRelativePath($staging,$file.FullName).Replace('\','/')
+   if(-not $assetEntries.Add($entry)){throw "Duplicate staged asset: $entry"}
+   $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$file.FullName,$entry,[IO.Compression.CompressionLevel]::Optimal)
+  }
+  $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Join-Path $dex 'classes.dex'),'classes.dex',[IO.Compression.CompressionLevel]::Optimal)
+ } finally {$archive.Dispose()}
+ $archive=[IO.Compression.ZipFile]::OpenRead($unsigned)
+ try {
+  $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  foreach($entry in $archive.Entries){
+   $name=$entry.FullName
+   if($name.Contains('\') -or $name.StartsWith('/') -or $name.Contains(':') -or ($name.Split('/') -contains '..') -or -not $seen.Add($name)){throw "Unsafe or duplicate raw APK entry: $name"}
+   if($name.StartsWith('assets/') -and -not $assetEntries.Contains($name)){throw "Unexpected APK asset: $name"}
+  }
+  foreach($name in $assetEntries){if(-not $seen.Contains($name)){throw "Missing raw APK asset: $name"}}
+  if($assetEntries.Count -ne 7){throw 'Unexpected staged APK asset inventory'}
+  foreach($name in @('assets/game/index.html','assets/game/assets/index-CAwjM1rS.js','assets/game/assets/index-BPHOt9Y0.css','assets/LICENSE','assets/THIRD_PARTY_NOTICES.md','assets/licenses/three-MIT.txt','assets/provenance.json','classes.dex')){if(-not $seen.Contains($name)){throw "Required canonical APK entry missing: $name"}}
+ } finally {$archive.Dispose()}
  $aligned=Join-Path $work 'aligned.apk';Invoke-Tool $align @('-f','-p','4',$unsigned,$aligned)
  $private=Join-Path $PSScriptRoot '.local';Assert-NoLink $private;$null=[IO.Directory]::CreateDirectory($private);$keystore=Join-Path $private 'debug.keystore';Assert-NoLink $keystore
  if(-not(Test-Path -LiteralPath $keystore)){Invoke-Tool $keytool @('-genkeypair','-keystore',$keystore,'-storepass','android','-keypass','android','-alias','androiddebugkey','-keyalg','RSA','-keysize','2048','-validity','10000','-dname','CN=Android Debug,O=VelveTires,C=US','-noprompt')}
