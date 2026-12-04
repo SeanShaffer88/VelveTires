@@ -38,3 +38,6 @@ The approved 0.3.0-alpha.1 upgrade is specified in [docs/endless-spec.md](docs/e
 
 ## Serene Ride Tools
 The approved 0.4.0-alpha.1 scope is in [docs/serene-spec.md](docs/serene-spec.md). It integrates only the reviewed eight-file Journey feature patch, calm weather, explicit bounded free look/local photos, and a recent metadata-only postcard journal. Core world/simulation/settings remain unchanged. The original desktop/mobile Ride Tools mockup was shown before visual implementation.
+
+## Browser Return Recovery
+The 0.4.1-alpha.1 lifecycle correction follows [docs/browser-return-spec.md](docs/browser-return-spec.md). Actual cached restoration never resumes simulation or audio automatically, including closing retained dialogs. Existing appearance, world, physics, storage formats and audio engine remain unchanged.
