@@ -17,6 +17,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Browser acceptance with installed Chrome (no downloads)
+        env:
+          VELVETIRES_TEST_SOFTWARE: '1'
         run: npm run test:browser
       - run: npm run package
       - name: Retain browser acceptance evidence

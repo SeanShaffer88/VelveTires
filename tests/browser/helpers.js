@@ -4,18 +4,19 @@ import {DEFAULT_SEED,CHUNK_LENGTH,chunkFeatures,districtInfo} from '../../src/wo
 export {expect,DEFAULT_SEED,CHUNK_LENGTH,chunkFeatures,districtInfo};
 export const APP_KEY='velvetires.v2',LEGACY_KEY='velvetires.v1',RECOVERY_KEY=APP_KEY+'.recovery',JOURNAL_KEY='velvetires.journal.v1';
 export const test=base.extend({browserGuard:[async({context,page},use,testInfo)=>{
-  const events={errors:[],warnings:[],external:[],failed:[],badResponses:[]},seen=new WeakSet(),origin=new URL(testInfo.project.use.baseURL).origin;
-  function observe(p){if(seen.has(p))return;seen.add(p);p.on('pageerror',e=>events.errors.push(e.message));p.on('console',m=>{if(m.type()==='error')events.errors.push(m.text());if(m.type()==='warning')events.warnings.push(m.text());});}
+  const events={errors:[],warnings:[],external:[],failed:[],badResponses:[]},consoleLocations=[],seen=new WeakSet(),origin=new URL(testInfo.project.use.baseURL).origin;
+  function observe(p){if(seen.has(p))return;seen.add(p);p.on('pageerror',e=>events.errors.push(e.message));p.on('console',m=>{if(m.type()==='error')events.errors.push(m.text());if(m.type()==='warning')events.warnings.push(m.text());if(m.type()==='error'||m.type()==='warning')consoleLocations.push({type:m.type(),text:m.text(),location:m.location()});});}
   observe(page);context.on('page',observe);
   context.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==origin)events.external.push(r.url());});
   context.on('requestfailed',r=>events.failed.push({url:r.url(),failure:r.failure()}));
   context.on('response',r=>{if(r.status()>=400)events.badResponses.push({url:r.url(),status:r.status()});});
-  await use();await testInfo.attach('browser-events',{body:JSON.stringify(events,null,2),contentType:'application/json'});
+  await use();await testInfo.attach('browser-events',{body:JSON.stringify(events,null,2),contentType:'application/json'});await testInfo.attach('browser-console-locations',{body:JSON.stringify(consoleLocations,null,2),contentType:'application/json'});
   for(const [kind,values]of Object.entries(events))expect(values,`Unexpected browser ${kind}`).toEqual([]);
 },{auto:true}]});
 export const snapshot=page=>page.evaluate(()=>window.velvetires);
 export async function until(page,predicate,message){await expect.poll(async()=>predicate(await snapshot(page)),{message}).toBe(true);}
-export async function openGame(page){await page.goto('/',{waitUntil:'load'});await expect.poll(()=>page.evaluate(()=>!!window.velvetires),{message:'Game startup must complete; installed Chrome with WebGL2 is required.'}).toBe(true);await expect(page.locator('#error'),'WebGL2 graphics must initialize; unsupported graphics is a failure, not a skip.').toBeHidden();await until(page,s=>s.graphics?.frames>0&&!s.graphics.lost,'Real WebGL scene must render.');}
+export async function graphicsBackend(page){return page.evaluate(()=>{const canvas=document.querySelector('#world canvas'),gl=canvas?.getContext('webgl2');if(!gl)return{available:false};const extension=gl.getExtension('WEBGL_debug_renderer_info');return{available:true,version:gl.getParameter(gl.VERSION),vendor:gl.getParameter(extension?extension.UNMASKED_VENDOR_WEBGL:gl.VENDOR),renderer:gl.getParameter(extension?extension.UNMASKED_RENDERER_WEBGL:gl.RENDERER),preserveDrawingBuffer:gl.getContextAttributes().preserveDrawingBuffer};});}
+export async function openGame(page){await page.goto('/',{waitUntil:'load'});await expect.poll(()=>page.evaluate(()=>!!window.velvetires),{message:'Game startup must complete; installed Chrome with WebGL2 is required.'}).toBe(true);await expect(page.locator('#error'),'WebGL2 graphics must initialize; unsupported graphics is a failure, not a skip.').toBeHidden();await until(page,s=>s.graphics?.frames>0&&!s.graphics.lost,'Real WebGL scene must render.');const driver=await graphicsBackend(page);await test.info().attach('graphics-backend',{body:JSON.stringify({softwareRequested:process.env.VELVETIRES_TEST_SOFTWARE==='1',...driver}),contentType:'application/json'});console.log('[graphics-backend] '+JSON.stringify(driver));}
 export function savedRide(distance=300,routeSeed=DEFAULT_SEED,settings={}){return{version:2,settings:{volume:.35,sound:true,reducedMotion:false,quality:'high',glow:.65,...settings},checkpoint:{distance,totalDistance:distance,routeSeed}};}
 export async function seedStorage(context,records){await context.addInitScript(records=>{for(const[key,value]of Object.entries(records))if(localStorage.getItem(key)===null)localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));},records);}
 export async function begin(page){await page.locator('#begin').click();await until(page,s=>s.mode==='riding','Ride begins');}

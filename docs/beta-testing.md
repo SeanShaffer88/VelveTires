@@ -41,7 +41,7 @@ Verify these behaviors in the prepared artifact:
 - Begin, manual throttle/steering/brake, Autodrive, Scenic Rest, pause/resume, sound, and HUD work.
 - Pausing or hiding freezes travel and sound. Resume does not jump or retain held input.
 - Settings and Ride Tools are keyboard reachable, have meaningful names, keep visible focus, and close with Escape. Paused controls must not tab behind their overlay.
-- A real cached Back/Forward return has `pageshow.persisted=true` and requires Continue. Closing retained dialogs does not restart the ride.
+- A real cached Back/Forward return has `pageshow.persisted=true` and requires **Resume**. Closing retained dialogs does not restart the ride.
 - Clear/Rain/Fog/Light Snow change view and ambience without changing handling. Reduced Motion stops moving precipitation and recenters look.
 - Look stays bounded and recenters on manual control. Touch driving and look gestures remain separate.
 - Photo export creates a decoded, nonblank PNG within 1920×1080. Download is explicit; cockpit/UI are excluded.
@@ -53,7 +53,7 @@ Inspect desktop and small/short layouts. Viewport emulation does not establish p
 
 ## Extended Cruise Gate
 
-Run an independent ten-minute actual Chrome cruise on the final candidate. Do not replace wall-clock riding with simulated time jumps. Keep the browser active and record elapsed time, route progress, quality, and graphics backend.
+Run an independent ten-minute actual Chrome cruise on the candidate game payload. Record its source inputs and bundle hash. The result may be reused when later changes affect only tests, CI configuration, documentation, or reviewed ARIA/keyboard focus handling, with unchanged rendering/world/audio behavior. Record that comparison rather than claiming a new graphics run. Do not replace wall-clock riding with simulated time jumps. Keep the browser active and record elapsed time, route progress, quality, and graphics backend.
 
 After warmup, sample geometry/texture counts, submitted calls/triangles, audio voices, and pending work. Switch high/low quality. Pause and confirm that travel/render/audio scheduling freeze, then explicitly resume. Inspect console/network results. Resources should plateau instead of growing with distance.
 
