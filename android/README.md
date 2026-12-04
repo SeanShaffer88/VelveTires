@@ -4,7 +4,7 @@ This is a native Java Activity hosting the unchanged qualified `0.5.0-beta.1` br
 
 ## Build with installed tools
 
-Use PowerShell 7, JDK 21 and an already installed Android SDK platform 36 plus build-tools 36.0.0. Start from the repository root with the qualified three-file `dist/` already present. The script rejects a game JavaScript hash different from the qualified beta. It does not run the web build or install tools.
+Use PowerShell 7, JDK 21 and an already installed Android SDK platform 36 plus build-tools 36.0.0. Start from the repository root with the qualified three-file `dist/` already present. The script rejects any path or hash differing from the exact three-file qualified HTML/JS/CSS payload. It does not run the web build or install tools.
 
 ```powershell
 pwsh -NoProfile -File ./android/Build.ps1 `
@@ -17,6 +17,8 @@ pwsh -NoProfile -File ./android/Build.ps1 `
 Every invocation creates a unique retained build directory and prints the APK/evidence paths. Commands use selected native executables with argument arrays and two-minute per-tool bounds. Stages are Java 8 bytecode compilation, classes JAR, D8, AAPT2, DEX insertion, zipalign, debug signing and independent signature/alignment verification. No recursive cleanup runs. Logs and `build-result.json` retain actual tool exit codes and asset provenance. The APK includes original game/Three.js MIT licenses, notices and production asset hashes.
 
 `android/.local/debug.keystore` is project-owned and ignored by Git; the script creates it only when absent. Keep that debug key private and stable for same-package updates. Deleting or changing it prevents in-place updates of a copy signed with the old key; uninstalling the app clears its app-owned saves. No home/global keystore is created or modified. This debug build is not a store release or production signing system.
+
+The Activity uses single-task launch mode so the process owns one WebView; its process-wide WebView timer suspension cannot freeze another game Activity.
 
 ## Offline and lifecycle boundaries
 

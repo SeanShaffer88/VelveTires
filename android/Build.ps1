@@ -41,8 +41,14 @@ try {
  $dist=Join-Path $repository 'dist';Assert-NoLink $dist
  $assets=@(Get-ChildItem -LiteralPath $dist -Recurse -File)
  if($assets.Count -ne 3 -or -not(Test-Path -LiteralPath (Join-Path $dist 'index.html'))){throw 'Expected the qualified three-file production dist; build it separately first'}
- $js=@($assets|Where-Object Extension -eq '.js')
- if($js.Count -ne 1 -or (Get-FileHash -LiteralPath $js[0].FullName -Algorithm SHA256).Hash -ine '22c2a7e100e42dc45735ea4b96df64b2fcb6a31b4953bff80ed7ee576ea55d04'){throw 'JavaScript differs from qualified beta payload'}
+ $qualified=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+ $qualified['index.html']='B61F3BEFB54460EC1E62B1BFECA762206610CC51A5292E27E689358C3837FB73'
+ $qualified['assets/index-CAwjM1rS.js']='22c2a7e100e42dc45735ea4b96df64b2fcb6a31b4953bff80ed7ee576ea55d04'
+ $qualified['assets/index-BPHOt9Y0.css']='950a333c74ccca6d25cdd2131719879e3cc1f91bd4b2cfa401e2efc5c1a1a875'
+ foreach($asset in $assets){
+  $relative=[IO.Path]::GetRelativePath($dist,$asset.FullName).Replace('\','/')
+  if(-not $qualified.ContainsKey($relative) -or (Get-FileHash -LiteralPath $asset.FullName -Algorithm SHA256).Hash -ine $qualified[$relative]){throw "Asset path/hash differs from qualified beta payload: $relative"}
+ }
  foreach($asset in $assets){Assert-NoLink $asset.FullName}
  $null=[IO.Directory]::CreateDirectory($output);$work=Join-Path $output ('build-'+[Guid]::NewGuid().ToString('N'));$null=[IO.Directory]::CreateDirectory($work)
  $classes=Join-Path $work 'classes';$dex=Join-Path $work 'dex';$staging=Join-Path $work 'assets';$game=Join-Path $staging 'game'
