@@ -1,12 +1,9 @@
-export const ROUTE_LENGTH = 2400;
-export const DISTRICTS = ['Lantern Quarter', 'Moonwater Canal', 'Cathedral Heights'];
-export const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-export function roadCenter(s) { return 42 * Math.sin(s * Math.PI / 1200) + 18 * Math.sin(s * Math.PI / 400); }
-export function roadSlope(s) { return 42 * Math.PI / 1200 * Math.cos(s * Math.PI / 1200) + 18 * Math.PI / 400 * Math.cos(s * Math.PI / 400); }
+import { clamp, MAX_DISTANCE, DEFAULT_SEED, normalizeSeed } from './world.js';
+export { clamp, DISTRICTS, roadCenter, roadSlope, districtAt } from './world.js';
+const position = (value) => Number.isFinite(value) ? clamp(value, 0, MAX_DISTANCE) : 0;
 export function createState(checkpoint = {}) {
-  return { distance: clamp(Number(checkpoint.distance) || 0, 0, ROUTE_LENGTH), totalDistance: clamp(Number(checkpoint.totalDistance) || 0, 0, 1e9), speed: 0, lateral: 0, steer: 0, elapsed: 0, mode: 'ready', autodrive: true, resting: false };
+  return { distance: position(checkpoint.distance), totalDistance: position(checkpoint.totalDistance), routeSeed: normalizeSeed(checkpoint.routeSeed ?? DEFAULT_SEED), speed: 0, lateral: 0, steer: 0, elapsed: 0, mode: 'ready', autodrive: true, resting: false };
 }
-export function districtAt(distance) { return Math.floor(((distance % ROUTE_LENGTH) + ROUTE_LENGTH) % ROUTE_LENGTH / 800); }
 export function step(state, input, dt) {
   if (state.mode !== 'riding') return state;
   dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 1 / 30);
@@ -22,5 +19,6 @@ export function step(state, input, dt) {
   if (state.resting) lateral += (5.1 - lateral) * (1 - Math.exp(-0.8 * dt));
   lateral = clamp(lateral, -5.5, 5.5);
   const travel = speed * dt;
-  return { ...state, speed, steer, lateral, distance: (state.distance + travel) % ROUTE_LENGTH, totalDistance: state.totalDistance + travel, elapsed: state.elapsed + dt };
+  // Neither the road coordinate nor its odometer wraps at an artificial route boundary.
+  return { ...state, speed, steer, lateral, distance: state.distance + travel, totalDistance: state.totalDistance + travel, elapsed: state.elapsed + dt };
 }
