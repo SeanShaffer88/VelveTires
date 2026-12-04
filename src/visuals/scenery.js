@@ -76,16 +76,25 @@ export class GothicScenery {
     this.add('roses',x,y,z+.025,radius,radius,1);
     for(let j=0;j<8;j++){const a=j*Math.PI/4;this.add('roseSpokes',x+Math.sin(a)*radius*.4,y+Math.cos(a)*radius*.4,z+.04,.065,radius*.85,1,0,-a);}
   }
+  inPlaza(at,side){return this.plazas?.some(plaza=>(plaza.side===0||plaza.side===side)&&Math.abs(at-plaza.at)<=60)||false;}
   rebuild(distance,routeSeed,origin){
     this.routeSeed=routeSeed;this.origin=origin;this.landmarkCounts={};this.districtCounts={};this.maxInstanceCoordinate=0;
-    for(const name in this.counts)this.counts[name]=0;const chunk=Math.floor(distance/LENGTH);let wireCount=0;const wireData=this.wires.geometry.attributes.position.array;
+    for(const name in this.counts)this.counts[name]=0;const chunk=Math.floor(distance/LENGTH);
+    // Scan beyond the visible window so a landmark's plaza also clears neighboring chunks.
+    // Plaza membership depends only on absolute seeded world placement, never on the camera.
+    this.plazas=[];
+    for(let candidate=chunk-5;candidate<=chunk+SCENERY_CHUNKS+2;candidate++){
+      const feature=chunkFeatures(candidate,routeSeed);
+      if(feature.landmark!=='none')this.plazas.push({at:candidate*LENGTH+23,side:feature.landmark==='viaduct'?0:feature.seed%2?1:-1});
+    }
+    let wireCount=0;const wireData=this.wires.geometry.attributes.position.array;
     for(let k=-2;k<SCENERY_CHUNKS-2;k++){
       const segment=chunk+k,s=segment*LENGTH,feature=chunkFeatures(segment,routeSeed),seedSegment=feature.seed;
       const transition=districtInfo(s+20,routeSeed),district=indexHash(segment,routeSeed,0x92e1)/0x100000000<transition.blend?transition.index:transition.previousIndex;
       this.districtCounts[district]=(this.districtCounts[district]||0)+1;
       for(const side of [-1,1])for(let j=0;j<4;j++){
         const at=s+j*10+4,seed=indexHash(segment,routeSeed,0x5000+j*13+(side+1)*93);
-        if([3,6,7].includes(district)&&j%2===1)continue;
+        if(this.inPlaza(at,side)||([3,6,7].includes(district)&&j%2===1))continue;
         const width=6+noise(seed)*3.8,depth=8.8,height=([3,6,7].includes(district)?7:district===2?18:10)+noise(seed+1)*([3,6,7].includes(district)?8:district===2?24:19);
         const x=this.center(at)+side*((district===1?21:13.4)+width*.5),z=-at;
         const index=this.add('bodies',x,height*.5,z,width,height,depth);
@@ -123,6 +132,7 @@ export class GothicScenery {
     this.wires.geometry.attributes.position.needsUpdate=true;this.wires.geometry.setDrawRange(0,wireCount/3);this.windowCount=this.counts.windows;
   }
   tree(at,side,seed){
+    if(this.inPlaza(at,side))return;
     const x=this.center(at)+side*(12+noise(seed)*3),z=-at,h=5+noise(seed+1)*4;
     this.add('treeTrunks',x,h*.5,z,.13,h,.13);
     for(let j=0;j<5;j++){const sign=j%2?1:-1,yy=h*(.4+j*.1);this.add('branches',x+sign*.8,yy,z,.10,2.3,.10,noise(seed+j)*2,sign*.7);}
@@ -139,9 +149,9 @@ export class GothicScenery {
       }
     }
     if(district===3||district===7){for(const side of[-1,1]){this.tree(s+12,side,seed+(side+1)*13);if(district===7)for(let j=0;j<3;j++){const at=s+4+j*11,x=this.center(at)+side*(16+j%2*3);this.add('memorials',x,.8,-at,.8,1.6,.5);this.add('cornices',x,1.7,-at,1.05,.18,.7);}}}
-    if(district===4&&seed%3===0)this.clocktower(s+17,seed,18);
+    if(district===4&&seed%3===0&&!this.inPlaza(s+17,seed%2?1:-1))this.clocktower(s+17,seed,18);
     if(district===5){for(const side of[-1,1])for(let j=0;j<3;j++){const at=s+4+j*13,x=this.center(at)+side*15.5,z=-at;this.add('archRibs',x,1.1,z,3.8,6,1,-side*Math.PI/2);this.add('ironwork',x,8.3,z,.5,1,13);this.add('buttresses',x,2.5,z-5,.8,5,1.1);}}
-    if(district===6&&seed%4===0){const at=s+20,x=this.center(at)+23,z=-at;this.add('bodies',x,7,z,9,14,10);this.add('domes',x,14,z,6,5,6);this.add('finials',x,20,z,.2,3,.2);}
+    if(district===6&&seed%4===0&&!this.inPlaza(s+20,1)){const at=s+20,x=this.center(at)+23,z=-at;this.add('bodies',x,7,z,9,14,10);this.add('domes',x,14,z,6,5,6);this.add('finials',x,20,z,.2,3,.2);}
     if(district===7){for(const side of[-1,1])for(let j=0;j<3;j++){const at=s+j*13+4;this.add('archRibs',this.center(at)+side*19,1,-at,3.8,4.5,.6,-side*Math.PI/2);}}
   }
   clocktower(at,seed,height=46){
