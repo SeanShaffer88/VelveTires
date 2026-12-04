@@ -29,3 +29,6 @@ Dependencies flow app to reusable logic/platform modules. No backend, telemetry,
 
 ## Implementation Order
 Pure simulation/settings; renderer and cockpit; app lifecycle/audio; build/package; independent browser and artifact audit. No new service, installer, native wrapper or release tag.
+
+## Graphics Upgrade
+The approved 0.2.0-alpha.1 visual upgrade is specified in [docs/graphics-upgrade-spec.md](docs/graphics-upgrade-spec.md). The original graphics mockup was shown before implementation. Gameplay/audio/save interfaces are preserved.
