@@ -8,3 +8,22 @@
 /* The welcome action owns the short-screen space until the ride begins. */
 #game[data-mode="ready"] .ride-tools,#game[data-mode="ready"] #touch-controls{display:none}
 @media(max-height:550px){#game[data-mode="ready"] .bottom-bar{display:none}}
+
+/* Compact, keyboard-accessible ride tools. The footer remains outside the scrolling page. */
+#ride-tools{width:min(680px,94vw);padding:20px;max-height:92dvh;overflow:hidden}
+#ride-tools form{display:flex;flex-direction:column;max-height:calc(92dvh - 42px);min-height:0}
+#ride-tools .dialog-heading{margin-bottom:0;flex:none}
+#ride-tools .dialog-heading h2{font-size:26px;margin:7px 0}
+#ride-tools .close{min-width:38px;min-height:38px}
+.tools-intro{font-size:11px;color:#b4c1ce;margin:8px 0 14px;flex:none}
+.tools-tabs{display:flex;gap:6px;flex:none;margin-bottom:8px}.tools-tabs button{flex:1;font-size:12px;padding:10px 8px}.tools-tabs [aria-selected=true]{border-color:#d8aa7d;background:#253342}
+.tools-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 3px 8px}
+#ride-tools h3{font-size:14px;font-weight:500;margin:15px 0 9px}#ride-tools p{font-size:11px;color:#b4c1ce;line-height:1.6}
+#ride-tools .setting-row{padding:13px 0}#ride-tools .setting-row select{max-width:100%}
+.look-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}.look-buttons button,#look-toggle,#take-photo{font-size:11px;padding:10px 8px;min-height:38px}
+.photo-tools{border-top:1px solid #35475a;margin-top:16px;padding-top:2px}.photo-tools #photo-preview{display:block;width:100%;max-height:210px;object-fit:contain;background:#060e18}.photo-download{display:block;color:#0c1723;background:#d8aa7d;text-align:center;text-decoration:none;padding:11px;margin-top:9px;border-radius:3px;font-size:12px}
+.tools-footer{flex:none;padding-top:12px;border-top:1px solid #35475a}.tools-footer .primary{min-width:0;padding:12px;justify-content:center;font-size:12px}
+.journal-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.postcard{margin:0;background:#17283a;border:1px solid #425568;overflow:hidden}.postcard img{display:block;width:100%;aspect-ratio:190/108;object-fit:cover}.postcard figcaption{padding:8px;font-size:10px;color:#e4d9ca}.postcard small{display:block;color:#aabccc;margin-top:5px;font-size:9px}
+#game.looking #world canvas{touch-action:none;cursor:grab}#game.looking #world canvas:active{cursor:grabbing}
+@media(max-width:480px){#ride-tools{padding:13px}#ride-tools form{max-height:calc(92dvh - 28px)}.tools-intro{margin:4px 0 10px}.tools-tabs button{font-size:10px}.journal-cards{grid-template-columns:1fr 1fr}.look-buttons{grid-template-columns:1fr 1fr}.bottom-bar nav{flex-wrap:wrap;justify-content:flex-end;max-width:100%}nav button{padding:9px 7px}}
+@media(max-height:550px){#ride-tools{padding:12px}#ride-tools form{max-height:calc(92dvh - 26px)}#ride-tools .dialog-heading h2{font-size:21px;margin:4px 0}.tools-intro{display:none}.tools-tabs{margin-top:8px}.tools-footer{padding-top:8px}.tools-footer .primary{padding:9px}.journal-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
