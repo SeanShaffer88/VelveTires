@@ -7,6 +7,7 @@ import { JourneyDirector } from './journey.js';
 import { weatherAt, stepLook } from './experience.js';
 import { PostcardJournal, postcardSketch } from './journal.js';
 import { CityScene } from './scene.js';
+import { browserReturnPlan } from './browser-return.js';
 const $ = (id) => document.getElementById(id);
 let storage; try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('Unavailable'); }, setItem() { throw new Error('Unavailable'); } }; }
 const stored = load(storage);
@@ -18,6 +19,7 @@ const director = new JourneyDirector(), journal = new PostcardJournal(storage);
 let lookActive=false, look={yaw:0,pitch:0}, lookDelta={yaw:0,pitch:0}, lookPointer=null, frameView;
 const lookKeys=new Set();
 let toolsPriorMode='ready', toolsWasRiding=false, photoURL=null, photoToken=0, photoBusy=false;
+let browserReturn='none';
 function viewSnapshot(dt=0) {
   const allowed=lookActive&&state.autodrive&&!settings.reducedMotion;
   if(!state.autodrive||settings.reducedMotion)lookActive=false;
@@ -61,7 +63,7 @@ function frame(time) {
   renderCurrent(dt);audio.update(state.speed,settings,true,audioProfile());updateHUD();raf=requestAnimationFrame(frame);
 }
 function resume() {
-  if(!scene || scene.lost || document.hidden)return;
+  if(!scene || scene.lost || scene.disposed || document.hidden || browserReturn!=='none')return;
   clearInput();state={...state,mode:'riding'};$('welcome').hidden=true;$('pause-overlay').hidden=true;previous=0;accumulator=0;
   activateAudio().then(()=>{if(state.mode==='riding'&&!document.hidden)audio.update(state.speed,settings,true,audioProfile());else audio.suspend();});
   updateHUD();if(!raf)raf=requestAnimationFrame(frame);
@@ -80,7 +82,7 @@ function syncSettings(){ $('sound').checked=settings.sound;$('volume').value=Str
 $('begin').addEventListener('click',resume);$('resume').addEventListener('click',resume);$('pause').addEventListener('click',togglePause);$('auto').addEventListener('click',toggleAuto);$('rest').addEventListener('click',toggleRest);$('mute').addEventListener('click',toggleSound);
 $('restart').addEventListener('click',()=>{centerLook(true);clearPhoto();state=createState({routeSeed:newRideSeed(state.routeSeed)});lastDistrict=districtAt(state.distance,state.routeSeed);persist();resume();});
 $('settings-open').addEventListener('click',()=>{settingsWasRiding=state.mode==='riding';pause(false);syncSettings();$('settings').showModal();});
-$('settings').addEventListener('close',()=>{persist();if(settingsWasRiding)resume();else if(state.mode==='paused'){$('pause-overlay').hidden=false;$('resume').focus();}else renderCurrent();settingsWasRiding=false;});
+$('settings').addEventListener('close',()=>{persist();if(browserReturn!=='none'){settingsWasRiding=false;reconcileBrowserReturn();return;}if(settingsWasRiding)resume();else if(state.mode==='paused'){$('pause-overlay').hidden=false;$('resume').focus();}else renderCurrent();settingsWasRiding=false;});
 for(const id of ['sound','volume','motion','quality','glow'])$(id).addEventListener('input',()=>{settings.sound=$('sound').checked;settings.volume=Number($('volume').value)/100;settings.reducedMotion=$('motion').checked;settings.quality=$('quality').value;settings.glow=Number($('glow').value)/100;scene?.configure({...settings});renderCurrent();updateHUD();persist();});
 $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('game').requestFullscreen();}catch{status('Fullscreen is unavailable here. The ride still fits your window.');}});
 function toggleHUD(){hudHidden=!hudHidden;$('game').classList.toggle('hud-hidden',hudHidden);$('show-hud').hidden=!hudHidden;if(hudHidden)$('show-hud').focus();}
@@ -101,8 +103,26 @@ for(const button of document.querySelectorAll('[data-hold]')){
   for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,(event)=>holds.delete(event.pointerId));
 }
 window.addEventListener('blur',()=>{if(state.mode==='riding')pause();else clearInput();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
-window.addEventListener('pagehide',(event)=>{clearPhoto();pause(false);if(!event.persisted){audio.dispose();scene?.dispose();}});
+function reconcileBrowserReturn(){
+  if(browserReturn!=='pending')return;
+  const plan=browserReturnPlan({persisted:true,visible:!document.hidden,mode:state.mode,modalOpen:$('settings').open||$('ride-tools').open,graphicsAvailable:!!scene&&!scene.lost&&!scene.disposed});
+  if(plan.action==='defer')return;
+  state={...state,mode:plan.mode};
+  if(plan.action==='error'){
+    browserReturn='failed';
+    if($('settings').open)$('settings').close();if($('ride-tools').open)$('ride-tools').close();
+    failure('Graphics could not be restored after returning to this page. Reload the page to restore your ride.');return;
+  }
+  browserReturn='none';renderCurrent();updateHUD();$('welcome').hidden=plan.mode!=='ready';$('pause-overlay').hidden=!plan.showResume;
+  if(plan.focus)$(plan.focus).focus();
+}
+function restoreCachedPage(event){
+  if(!event.persisted)return;
+  browserReturn='pending';settingsWasRiding=false;toolsWasRiding=false;centerLook(true);pause(false);$('pause-overlay').hidden=true;reconcileBrowserReturn();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(browserReturn==='none');else reconcileBrowserReturn();});
+window.addEventListener('pageshow',restoreCachedPage);
+window.addEventListener('pagehide',(event)=>{browserReturn=event.persisted?'cached':'none';settingsWasRiding=false;toolsWasRiding=false;clearPhoto();pause(false);if(!event.persisted){audio.dispose();scene?.dispose();}});
 window.addEventListener('beforeunload',persist);
 
 function syncTools(){
@@ -131,7 +151,7 @@ async function takePhoto(){
   finally{photoBusy=false;$('take-photo').disabled=false;}
 }
 $('tools-open').addEventListener('click',()=>{toolsPriorMode=state.mode;toolsWasRiding=state.mode==='riding';pause(false);$('pause-overlay').hidden=true;syncTools();showToolsPage('ride');$('photo-status').textContent='';$('ride-tools').showModal();$('tools-ride-tab').focus();});
-$('ride-tools').addEventListener('close',()=>{clearPhoto();if(toolsWasRiding)resume();else if(toolsPriorMode==='ready'){state={...state,mode:'ready'};renderCurrent();updateHUD();}else if(state.mode==='paused'){$('pause-overlay').hidden=false;$('resume').focus();}if(state.mode!=='paused'){const trigger=$('tools-open');if(trigger.getClientRects().length)trigger.focus();else $(state.mode==='ready'?'begin':'pause').focus();}toolsWasRiding=false;});
+$('ride-tools').addEventListener('close',()=>{clearPhoto();if(browserReturn!=='none'){toolsWasRiding=false;reconcileBrowserReturn();return;}if(toolsWasRiding)resume();else if(toolsPriorMode==='ready'){state={...state,mode:'ready'};renderCurrent();updateHUD();}else if(state.mode==='paused'){$('pause-overlay').hidden=false;$('resume').focus();}if(state.mode!=='paused'){const trigger=$('tools-open');if(trigger.getClientRects().length)trigger.focus();else $(state.mode==='ready'?'begin':'pause').focus();}toolsWasRiding=false;});
 for(const name of ['ride','journal'])$(`tools-${name}-tab`).addEventListener('click',()=>showToolsPage(name));
 for(const name of ['ride','journal'])$(`tools-${name}-tab`).addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const target=event.key==='Home'?'ride':event.key==='End'?'journal':name==='ride'?'journal':'ride';showToolsPage(target);$(`tools-${target}-tab`).focus();}});
 $('weather-mode').addEventListener('change',()=>{journal.setWeather($('weather-mode').value);renderCurrent();syncTools();});
