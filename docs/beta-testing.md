@@ -34,6 +34,26 @@ The browser suite owns a production-build server at `127.0.0.1:4276` and isolate
 
 Keep exit codes, failed assertions, and environment details. Deliberately induced failures need separate labels. A synthetic lifecycle event does not prove a real cached return.
 
+### Reproduce the Software CI Backend
+
+`VELVETIRES_TEST_SOFTWARE=1` selects CI's explicit ANGLE/SwiftShader CPU backend in installed Chrome with an 800×600 default raster profile. Native runs retain 1440×900; explicit layout cases keep their declared sizes, and actual viewport/backend evidence is recorded. In PowerShell, preserve your previous environment value:
+
+```powershell
+$velveTiresPreviousSoftwareMode = $env:VELVETIRES_TEST_SOFTWARE
+try {
+    $env:VELVETIRES_TEST_SOFTWARE = '1'
+    npm run test:browser
+} finally {
+    $env:VELVETIRES_TEST_SOFTWARE = $velveTiresPreviousSoftwareMode
+}
+```
+
+POSIX shell syntax is `VELVETIRES_TEST_SOFTWARE=1 npm run test:browser`; this does not extend the supported-platform statement.
+
+The suite records actual renderer proof and raw console locations/counts. Only the narrowly matched native ReadPixels diagnostic qualifies for the bounded graphics-diagnostic policy, with verified SwiftShader ownership and zero JavaScript arguments. One actual cached-return fixture also requires matching original document/context ownership and native restoration proof before attributing delayed logs. Raw diagnostics remain in the report; a passing software run does not mean zero console warnings. Other warnings, errors, failed requests, 404s, missing provenance, or exceeded diagnostic bounds still fail. CPU rendering provides functional evidence, not hardware performance qualification.
+
+No browser, tool, or dependency installation is part of this mode. On Windows, the test process normalizes only its own PATH for installed server-cleanup tools; it does not change the host/system PATH.
+
 ## Check the Ride
 
 Verify these behaviors in the prepared artifact:

@@ -2,7 +2,7 @@
 
 An endless midnight motorcycle daydream. Ride through lantern streets beneath a crimson sky and a blue moon. No timer, crashes, score, traffic or finish line.
 
-The recommended game features are complete. Current work qualifies the existing game for `0.5.0-beta.1`; the candidate is ready only when every gate in [ROADMAP.md](ROADMAP.md) passes. See [beta testing](docs/beta-testing.md) for verification, bug reports, and rollback.
+The recommended game features are complete. The `0.5.0-beta.1` candidate has passed local functional checks and an independent ten-minute cruise. Hosted CI, final archives, and final sign-off remain pending; beta readiness requires every gate in [ROADMAP.md](ROADMAP.md). See [qualification evidence](docs/beta-readiness-evidence.md) and [beta testing](docs/beta-testing.md).
 
 ## Play
 Use Windows desktop Chrome with WebGL 2 and installed **Node.js 22.12 or newer**. No npm install is needed for the prepared portable package. Unzip the package, then double-click **Start-VelveTires.cmd** on Windows. Keep its console open while playing; close it or press Ctrl+C to stop the local server.

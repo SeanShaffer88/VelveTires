@@ -17,19 +17,19 @@ These milestones were delivered through `0.4.1-alpha.1`. Their recorded evidence
 
 ## Required Beta Gates
 
-The controller records results against frozen source and delivered artifacts. Pending means the beta candidate is not yet qualified.
+The controller records results against frozen source and delivered artifacts. Local results are summarized in [qualification evidence](docs/beta-readiness-evidence.md). Hosted CI and final delivery gates remain pending; the candidate is not yet beta-qualified.
 
 | Gate | Status | Required evidence |
 | --- | --- | --- |
-| B1: Repeatable checks | Pending | Committed static/unit/build/browser commands; existing Playwright and installed Chrome only; missing prerequisites fail clearly |
-| B2: Core browser behavior | Pending | Controls, rest, pause, dialogs/focus, weather, look, PNG, journal, saves, far origin, and actual cached return |
-| B3: Observed blocker fixes | Pending | Reproduction, narrow corrections, independent review, and affected regression checks |
-| B4: Extended cruise | Pending | Independent ten-minute actual Chrome cruise; resource plateau, active progress, pause freeze, quality changes, console/network results |
-| B5: Documentation and provenance | Pending | Current instructions, support matrix, known limits, rollback, license/notices, pinned dependency inventory |
+| B1: Repeatable checks | Local pass; hosted CI pending | 73 unit checks, static checks for 19 JavaScript files, production build, committed browser suite using installed Chrome |
+| B2: Core browser behavior | Local pass; hosted CI pending | All 46 native browser cases and all 46 explicit-software cases passed locally; hosted software profile still pending |
+| B3: Observed blocker fixes | Local pass; final review pending | Named Settings dialog and pause-overlay keyboard containment; targeted checks and full local suite passed |
+| B4: Extended cruise | Complete on recorded setup | Independent 600.294-second actual Chrome cruise; 8.361 km, eight districts, bounded graphics/audio resources |
+| B5: Documentation and provenance | Local pass; final artifact review pending | Support/testing/rollback docs, pinned dependencies, shipped Three.js license, point-in-time advisory review; inventory evidence limits disclosed |
 | B6: Final portable and source artifacts | Pending | Candidate version, independent extraction/launch, source snapshot, hashes, and source correspondence |
 | B7: Independent sign-off and CI | Pending | Final source/artifact/evidence review, passing PR and merged-main CI |
 
-Mark beta readiness complete only after every gate passes. `0.5.0-beta.1` is a candidate designation, not a stable release claim. No tag or public release is part of this implementation pass.
+Mark beta readiness complete only after every gate passes. `0.5.0-beta.1` metadata identifies the candidate under qualification, not a passed gate or stable release. No tag or public release is part of this implementation pass.
 
 ## Qualification Boundaries
 

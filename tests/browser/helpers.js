@@ -51,8 +51,12 @@ export const test=base.extend({browserGuard:[async({context,page},use,testInfo)=
   for(const [kind,values]of Object.entries(events))expect(values,`Unexpected browser ${kind}`).toEqual([]);
 },{auto:true}]});
 export const snapshot=page=>page.evaluate(()=>window.velvetires);
-export async function until(page,predicate,message){await expect.poll(async()=>predicate(await snapshot(page)),{message}).toBe(true);}
-export async function graphicsBackend(page){return page.evaluate(()=>{const canvas=document.querySelector('#world canvas'),gl=canvas?.getContext('webgl2');if(!gl)return{available:false};const extension=gl.getExtension('WEBGL_debug_renderer_info');return{available:true,version:gl.getParameter(gl.VERSION),vendor:gl.getParameter(extension?extension.UNMASKED_VENDOR_WEBGL:gl.VENDOR),renderer:gl.getParameter(extension?extension.UNMASKED_RENDERER_WEBGL:gl.RENDERER),preserveDrawingBuffer:gl.getContextAttributes().preserveDrawingBuffer,documentURL:location.href,documentID:window.__historyAudit?.documentID??null};});}
+export async function until(page,predicate,message){
+  let lastSnapshot;
+  try{await expect.poll(async()=>{lastSnapshot=await snapshot(page);return predicate(lastSnapshot);},{message}).toBe(true);}
+  catch(error){let body=JSON.stringify(lastSnapshot??null);if(Buffer.byteLength(body)>65536)body=JSON.stringify({truncated:true,mode:lastSnapshot?.mode,distance:lastSnapshot?.distance,speed:lastSnapshot?.speed,audioState:lastSnapshot?.audioState,frames:lastSnapshot?.graphics?.frames});await test.info().attach('last-polled-state',{body,contentType:'application/json'}).catch(()=>{});throw error;}
+}
+export async function graphicsBackend(page){return page.evaluate(()=>{const canvas=document.querySelector('#world canvas'),gl=canvas?.getContext('webgl2');if(!gl)return{available:false};const extension=gl.getExtension('WEBGL_debug_renderer_info');return{available:true,version:gl.getParameter(gl.VERSION),vendor:gl.getParameter(extension?extension.UNMASKED_VENDOR_WEBGL:gl.VENDOR),renderer:gl.getParameter(extension?extension.UNMASKED_RENDERER_WEBGL:gl.RENDERER),preserveDrawingBuffer:gl.getContextAttributes().preserveDrawingBuffer,viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},documentURL:location.href,documentID:window.__historyAudit?.documentID??null};});}
 export async function confirmCachedReturn(page,expectedID){
   const history=await page.evaluate(id=>({documentID:window.__historyAudit?.documentID,sameDocument:window.__historyAudit?.documentID===id,persisted:window.__historyAudit?.events.some(event=>event.name==='pageshow'&&event.persisted===true)===true,returns:window.__historyAudit?.events.filter(event=>event.name==='pageshow'&&event.persisted===true).length,documentURL:location.href}),expectedID);
   const backend=await verifyBackend(page),state=diagnosticPages.get(page);if(state)state.cachedReturnProof={...history,pageId:state.id,backend};

@@ -21,7 +21,7 @@ export default defineConfig({
   testDir:'./tests/browser',fullyParallel:false,workers:1,retries:0,maxFailures:process.env.CI==='true'?1:0,timeout:45000,globalTimeout:8*60*1000,
   expect:{timeout:8000},forbidOnly:!!process.env.CI,
   outputDir:'test-results/browser',reporter:[['list'],['html',{outputFolder:'playwright-report',open:'never'}]],
-  use:{baseURL,channel:'chrome',headless:true,viewport:{width:1440,height:900},actionTimeout:8000,navigationTimeout:15000,trace:'off',video:'off',screenshot:'only-on-failure',launchOptions:{ignoreDefaultArgs:['--disable-back-forward-cache'],args:softwareRendering?['--use-gl=angle','--use-angle=swiftshader']:[]}},
+  use:{baseURL,channel:'chrome',headless:true,viewport:softwareRendering?{width:800,height:600}:{width:1440,height:900},actionTimeout:8000,navigationTimeout:15000,trace:'off',video:'off',screenshot:'only-on-failure',launchOptions:{ignoreDefaultArgs:['--disable-back-forward-cache'],args:softwareRendering?['--use-gl=angle','--use-angle=swiftshader']:[]}},
   // Chrome is supplied by the host/CI image. Missing Chrome or WebGL fails; no browser download or skip.
   webServer:external?undefined:{command:`"${process.execPath}" server.mjs --no-open --port ${port}`,url:baseURL,reuseExistingServer:false,timeout:15000,stdout:'pipe',stderr:'pipe',...(process.platform==='win32'?{}:{gracefulShutdown:{signal:'SIGTERM',timeout:3000}})}
 });
