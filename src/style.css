@@ -3,3 +3,7 @@
 /* Keep ride actions above touch controls and clear of the instrument cluster. */
 @media(max-width:480px){.bottom-bar{bottom:150px}}
 @media(max-height:550px){.bottom-bar{bottom:125px}}
+
+/* The welcome action owns the short-screen space until the ride begins. */
+#game[data-mode="ready"] .ride-tools,#game[data-mode="ready"] #touch-controls{display:none}
+@media(max-height:550px){#game[data-mode="ready"] .bottom-bar{display:none}}
