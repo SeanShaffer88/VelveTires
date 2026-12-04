@@ -1,19 +1,21 @@
 import './style.css';
 import { createState, step, DISTRICTS, districtAt } from './simulation.js';
-import { load, save } from './settings.js';
+import { load, save, saveStatus } from './settings.js';
+import { CHUNK_LENGTH, originFor, districtInfo, chunkFeatures } from './world.js';
 import { RideAudio } from './audio.js';
 import { CityScene } from './scene.js';
 const $ = (id) => document.getElementById(id);
 let storage; try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('Unavailable'); }, setItem() { throw new Error('Unavailable'); } }; }
 const stored = load(storage);
 const settings = { ...stored.settings };
-try { const raw = JSON.parse(storage.getItem('velvetires.v1') || 'null'); if (!raw || raw.version !== 1 || typeof raw.settings?.reducedMotion !== 'boolean') settings.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { settings.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches; }
-let state = createState(stored.checkpoint), scene, raf = 0, previous = 0, accumulator = 0, saveElapsed = 0, toastTimer;
+if (!stored.hasReducedMotion) settings.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function newRideSeed(previousSeed) { const value = new Uint32Array(1); try { crypto.getRandomValues(value); } catch { value[0] = Math.floor(Math.random() * 0x100000000); } return value[0]===previousSeed?(value[0]+0x9e3779b9)>>>0:value[0]; }
+let state = createState(stored.found ? stored.checkpoint : { ...stored.checkpoint, routeSeed: newRideSeed() }), scene, raf = 0, previous = 0, accumulator = 0, saveElapsed = 0, toastTimer;
 const audio = new RideAudio(), keys = new Set(), holds = new Map();
-let settingsWasRiding = false, lastDistrict = districtAt(state.distance), hudHidden = false;
+let settingsWasRiding = false, lastDistrict = districtAt(state.distance, state.routeSeed), hudHidden = false;
 const status = (message) => { $('status').textContent = message; $('status').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('status').classList.remove('visible'), 3800); };
 function clearInput() { keys.clear(); holds.clear(); }
-function persist() { const ok = save(storage, settings, state); if (!ok && !persist.warned) { persist.warned = true; status('Browser storage is unavailable. Your ride still works, but cannot be saved.'); } }
+function persist() { const ok = save(storage, settings, state); if (!ok && !persist.warned) { persist.warned = true; const reason=saveStatus(storage).reason; status(reason==='unsupported'?'A newer saved ride is preserved. This session cannot overwrite it.':reason==='conflict'?'Another tab changed the saved ride. This session will not overwrite it.':'Saved data is preserved, but this session cannot save. Your ride still works.'); } }
 function failure(message) { pause(false); $('error').hidden = false; $('error').textContent = message; $('welcome').hidden = true; $('pause-overlay').hidden = true; }
 try { scene = new CityScene($('world'), settings, failure); scene.render(state); }
 catch (error) { failure('VelveTires needs WebGL 2 graphics. Try a current Chrome, Edge, or Firefox browser with graphics acceleration enabled. Your browser could not start the city.'); console.error('Graphics initialization failed:', error.message); }
@@ -21,7 +23,7 @@ async function activateAudio() { if (!settings.sound) return; try { if (!await a
 function updateHUD() {
   $('speed').textContent = String(Math.round(state.speed * 3.6));
   $('needle').style.transform = `rotate(${140 + state.speed / 25 * 260}deg)`;
-  $('district').textContent = DISTRICTS[districtAt(state.distance)];
+  $('district').textContent = DISTRICTS[districtAt(state.distance, state.routeSeed)];
   $('journey').textContent = `${(state.totalDistance / 1000).toFixed(2)} km wandered`;
   $('auto').setAttribute('aria-pressed',String(state.autodrive)); $('auto').querySelector('span').textContent=state.autodrive?'On':'Off';
   $('rest').setAttribute('aria-pressed',String(state.resting)); $('rest').textContent=state.resting?'Leave the Overlook':'Scenic Rest';
@@ -35,7 +37,7 @@ function frame(time) {
   const dt=previous?Math.min(Math.max((time-previous)/1000,0),.15):0;previous=time;accumulator+=dt;
   let iterations=0;while(accumulator>=1/60&&iterations<9){state=step(state,input(),1/60);accumulator-=1/60;iterations++;}
   saveElapsed+=dt;if(saveElapsed>=10){persist();saveElapsed=0;}
-  const district=districtAt(state.distance);if(district!==lastDistrict){lastDistrict=district;status(`Now entering ${DISTRICTS[district]}. Take your time.`);}
+  const district=districtAt(state.distance,state.routeSeed);if(district!==lastDistrict){lastDistrict=district;status(`Now entering ${DISTRICTS[district]}. Take your time.`);}
   scene?.render(state);audio.update(state.speed,settings,true);updateHUD();raf=requestAnimationFrame(frame);
 }
 function resume() {
@@ -56,7 +58,7 @@ function toggleRest(){state={...state,resting:!state.resting};clearInput();updat
 function toggleSound(){settings.sound=!settings.sound;if(settings.sound&&state.mode==='riding')activateAudio();audio.update(state.speed,settings,state.mode==='riding');syncSettings();persist();updateHUD();}
 function syncSettings(){ $('sound').checked=settings.sound;$('volume').value=String(settings.volume*100);$('motion').checked=settings.reducedMotion;$('quality').value=settings.quality;$('glow').value=String(settings.glow*100); }
 $('begin').addEventListener('click',resume);$('resume').addEventListener('click',resume);$('pause').addEventListener('click',togglePause);$('auto').addEventListener('click',toggleAuto);$('rest').addEventListener('click',toggleRest);$('mute').addEventListener('click',toggleSound);
-$('restart').addEventListener('click',()=>{state=createState();lastDistrict=0;persist();resume();});
+$('restart').addEventListener('click',()=>{state=createState({routeSeed:newRideSeed(state.routeSeed)});lastDistrict=districtAt(state.distance,state.routeSeed);persist();resume();});
 $('settings-open').addEventListener('click',()=>{settingsWasRiding=state.mode==='riding';pause(false);syncSettings();$('settings').showModal();});
 $('settings').addEventListener('close',()=>{persist();if(settingsWasRiding)resume();else if(state.mode==='paused'){$('pause-overlay').hidden=false;$('resume').focus();}else scene?.render(state);settingsWasRiding=false;});
 for(const id of ['sound','volume','motion','quality','glow'])$(id).addEventListener('input',()=>{settings.sound=$('sound').checked;settings.volume=Number($('volume').value)/100;settings.reducedMotion=$('motion').checked;settings.quality=$('quality').value;settings.glow=Number($('glow').value)/100;scene?.configure({...settings});scene?.render(state);updateHUD();persist();});
@@ -81,5 +83,5 @@ window.addEventListener('blur',()=>{if(state.mode==='riding')pause();else clearI
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.addEventListener('pagehide',(event)=>{pause(false);if(!event.persisted){audio.dispose();scene?.dispose();}});
 window.addEventListener('beforeunload',persist);
-Object.defineProperty(window,'velvetires',{get:()=>Object.freeze({mode:state.mode,speed:state.speed,distance:state.distance,totalDistance:state.totalDistance,lateral:state.lateral,autodrive:state.autodrive,resting:state.resting,district:DISTRICTS[districtAt(state.distance)],reducedMotion:settings.reducedMotion,sound:settings.sound,audioState:audio.context?.state||'uninitialized',heldInputs:keys.size+holds.size,graphics:scene?.diagnostics()||null}),configurable:false});
-syncSettings();updateHUD();if(stored.recovered)status('Saved settings were unavailable. A fresh, safe ride is ready.');
+Object.defineProperty(window,'velvetires',{get:()=>Object.freeze({mode:state.mode,speed:state.speed,distance:state.distance,totalDistance:state.totalDistance,routeSeed:state.routeSeed,world:Object.freeze({...originFor(state.distance,state.routeSeed),district:Object.freeze(districtInfo(state.distance,state.routeSeed)),features:Object.freeze(chunkFeatures(Math.floor(state.distance/CHUNK_LENGTH),state.routeSeed))}),save:saveStatus(storage),lateral:state.lateral,autodrive:state.autodrive,resting:state.resting,district:DISTRICTS[districtAt(state.distance, state.routeSeed)],reducedMotion:settings.reducedMotion,sound:settings.sound,audioState:audio.context?.state||'uninitialized',heldInputs:keys.size+holds.size,graphics:scene?.diagnostics()||null}),configurable:false});
+syncSettings();updateHUD();if(stored.reason==='unsupported')status('A newer saved ride is preserved. You can ride, but this session cannot save.');else if(stored.readOnly)status('Saved data is preserved. This session cannot save; check browser storage or close older game tabs.');else if(stored.migrated)status('Your saved settings and travelled distance now continue on an endless road.');else if(stored.recovered)status('The unreadable save was preserved. A fresh, safe ride is ready.');

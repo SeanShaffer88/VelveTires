@@ -7,7 +7,7 @@ Create a relaxing, offline-capable browser motorcycle game inspired by the suppl
 Real first-person 3D road motion through a gothic city; crimson horizon, blue moon, amber windows, cyan/red road ribbons, analog motorcycle cockpit. The view fills the viewport; sparse HTML controls remain legible. The design mockup was shown before gameplay implementation. Motion is gentle, collision-free and forgiving. No countdown, score pressure or required objectives.
 
 ## Boundaries and Interfaces
-- `simulation.js`: pure vehicle state, deterministic fixed-step update, bounded route coordinate, continuous road center and district identity.
+- `simulation.js`: pure vehicle state, deterministic fixed-step update, unwrapped absolute road coordinate, continuous seeded road center and district identity. `world.js` owns deterministic generation and floating-origin conversion.
 - `scene.js`: Three.js renderer owns reusable instanced geometry, bounded city window, procedural sky, GPU disposal and WebGL-loss reporting.
 - `audio.js`: gesture-created Web Audio owns engine, wind and ambient tones; pause suspends context; dispose stops nodes.
 - `settings.js`: versioned whitelist validation, bounded checkpoints and denied/corrupt storage recovery.
@@ -17,7 +17,7 @@ Dependencies flow app to reusable logic/platform modules. No backend, telemetry,
 
 ## Acceptance
 1. Begin Ride starts a moving procedural 3D city. Manual WASD/arrows, Space braking, C autodrive, R scenic rest, P/Escape pause, M audio and H HUD work.
-2. Continuous curved route cycles through Lantern Quarter, Moonwater Canal and Cathedral Heights. Recycled fixed-capacity geometry remains bounded.
+2. The continuously generated seeded road never resets at 2.4 km. Eight district families use changing seeded orders and smooth transitions. Recycled fixed-capacity geometry remains bounded and uses chunk-relative coordinates.
 3. Pause, hidden page and blur clear held input and stop simulation/audio; resume starts without a time jump.
 4. Settings expose volume, sound, reduced motion, glow and quality; valid settings/checkpoint survive reload; corrupt or denied storage never prevents riding.
 5. Touch controls capture pointers and clear on up/cancel/lost capture. Mobile layouts and keyboard-accessible HTML controls remain reachable.
@@ -32,3 +32,6 @@ Pure simulation/settings; renderer and cockpit; app lifecycle/audio; build/packa
 
 ## Graphics Upgrade
 The approved 0.2.0-alpha.1 visual upgrade is specified in [docs/graphics-upgrade-spec.md](docs/graphics-upgrade-spec.md). The original graphics mockup was shown before implementation. Gameplay/audio/save interfaces are preserved.
+
+## Endless Journey
+The approved 0.3.0-alpha.1 upgrade is specified in [docs/endless-spec.md](docs/endless-spec.md). Existing driving rates and comfort behavior remain unchanged. Version-1 progress/preferences are preserved during migration; future records and failed recovery evidence remain read-only.

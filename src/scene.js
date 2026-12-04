@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { roadCenter, roadSlope, districtAt } from './simulation.js';
+import { roadCenter, roadSlope, originFor, localPoint, districtInfo, chunkFeatures, DEFAULT_SEED } from './world.js';
 import { GothicScenery, SCENERY_CHUNKS } from './visuals/scenery.js';
 import { WetRoad } from './visuals/wet-road.js';
 import { CrimsonSky } from './visuals/sky.js';
@@ -11,7 +11,7 @@ const CHUNK=40,COUNT=SCENERY_CHUNKS;
 const hash=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 export class CityScene {
   constructor(container,settings,onFailure){
-    this.container=container;this.settings={...settings};this.onFailure=onFailure;this.frameCount=0;this.chunk=null;this.lost=false;this.resources=[];this.materials=[];this.disposed=false;
+    this.container=container;this.settings={...settings};this.onFailure=onFailure;this.frameCount=0;this.chunk=null;this.routeSeed=DEFAULT_SEED;this.origin=originFor(0,DEFAULT_SEED);this.worldKey=null;this.lost=false;this.resources=[];this.materials=[];this.disposed=false;
     this.renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});this.renderer.setClearColor(0x08101e);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;this.renderer.domElement.setAttribute('aria-label','Midnight gothic city road');container.appendChild(this.renderer.domElement);
     this.scene=new THREE.Scene();this.scene.fog=new THREE.FogExp2(0x302039,.0025);this.camera=new THREE.PerspectiveCamera(65,1,.1,2000);
     this.scene.add(new THREE.HemisphereLight(0x91bdeb,0x28273a,1.9));const moon=new THREE.DirectionalLight(0x8cbef2,1.65);moon.position.set(-100,100,-100);this.scene.add(moon);const dusk=new THREE.DirectionalLight(0xc84254,.7);dusk.position.set(100,20,-300);this.scene.add(dusk);
@@ -31,25 +31,25 @@ export class CityScene {
   put(mesh,i,x,y,z,sx,sy,sz,yaw=0){this.dummy.position.set(x,y,z);this.dummy.scale.set(sx,sy,sz);this.dummy.rotation.set(0,yaw,0);this.dummy.updateMatrix();mesh.setMatrixAt(i,this.dummy.matrix);}
   setSize(){const w=Math.max(1,this.container.clientWidth),h=Math.max(1,this.container.clientHeight),ratio=Math.min(window.devicePixelRatio||1,this.settings.quality==='low'?1:1.5);this.renderer.setPixelRatio(ratio);this.renderer.setSize(w,h);this.composer.setPixelRatio(ratio);this.composer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.wetRoad.resize(w,h);}
   configure(settings){const changed=settings.quality!==this.settings.quality;this.settings={...settings};this.wetRoad.configure(settings);if(changed)this.setSize();}
-  rebuild(distance){
-    this.chunk=Math.floor(distance/CHUNK);this.scenery.rebuild(distance);this.wetRoad.rebuild(distance);let dash=0,puddle=0;const positions=[],edges=[],ribbons=[];
-    const quad=(out,x1,x2,s1,s2,y)=>{const c1=roadCenter(s1),c2=roadCenter(s2);out.push(c1+x1,y,-s1,c1+x2,y,-s1,c2+x1,y,-s2,c1+x2,y,-s1,c2+x2,y,-s2,c2+x1,y,-s2);};
-    for(let k=-2;k<COUNT-2;k++){const segment=this.chunk+k,s=segment*CHUNK,seed=((segment%60)+60)%60;
+  rebuild(distance,routeSeed){
+    this.routeSeed=routeSeed;this.origin=originFor(distance,routeSeed);this.chunk=this.origin.chunk;this.worldKey=`${routeSeed}:${this.chunk}`;this.scenery.rebuild(distance,routeSeed,this.origin);this.wetRoad.rebuild(distance,routeSeed,this.origin);let dash=0,puddle=0;const positions=[],edges=[],ribbons=[];
+    const quad=(out,x1,x2,s1,s2,y)=>{const c1=roadCenter(s1,routeSeed)-this.origin.x,c2=roadCenter(s2,routeSeed)-this.origin.x,z1=this.origin.distance-s1,z2=this.origin.distance-s2;out.push(c1+x1,y,z1,c1+x2,y,z1,c2+x1,y,z2,c1+x2,y,z1,c2+x2,y,z2,c2+x1,y,z2);};
+    for(let k=-2;k<COUNT-2;k++){const segment=this.chunk+k,s=segment*CHUNK,seed=chunkFeatures(segment,routeSeed).seed;
       for(let j=0;j<10;j++){const a=s+j*4,b=a+4;quad(positions,-8.7,8.7,a,b,.01);for(const edge of[-8.2,8.2])quad(edges,edge-.045,edge+.045,a,b,.04);for(const line of[-6.1,-5.9,5.9,6.1])quad(ribbons,line-.035,line+.035,a,b,.045);}
-      for(let j=0;j<3;j++){const at=s+j*13;this.put(this.dash,dash++,roadCenter(at),.045,-at,.085,.03,5,-Math.atan(roadSlope(at)));}
-      for(let j=0;j<12;j++){const at=s+j*3.3,x=(hash(seed*23+j)*2-1)*7.5;this.put(this.puddles,puddle++,roadCenter(at)+x,.04,-at,.1+hash(seed*31+j)*.2,.006,2+hash(j*71)*7);}
+      for(let j=0;j<3;j++){const at=s+j*13;this.put(this.dash,dash++,roadCenter(at,routeSeed)-this.origin.x,.045,this.origin.distance-at,.085,.03,5,-Math.atan(roadSlope(at,routeSeed)));}
+      for(let j=0;j<12;j++){const at=s+j*3.3,x=(hash(seed*23+j)*2-1)*7.5;this.put(this.puddles,puddle++,roadCenter(at,routeSeed)-this.origin.x+x,.04,this.origin.distance-at,.1+hash(seed*31+j)*.2,.006,2+hash(j*71)*7);}
     }
     this.dash.count=dash;this.dash.instanceMatrix.needsUpdate=true;this.puddles.count=puddle;this.puddles.instanceMatrix.needsUpdate=true;
     for(const[geometry,data]of[[this.roadGeometry,positions],[this.edgeGeometry,edges],[this.ribbonGeometry,ribbons]]){const attr=geometry.getAttribute('position');if(attr&&attr.array.length===data.length){attr.array.set(data);attr.needsUpdate=true;}else geometry.setAttribute('position',new THREE.Float32BufferAttribute(data,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();}
   }
   render(state){
-    this.lastState=state;if(this.lost||this.disposed)return;if(this.chunk!==Math.floor(state.distance/CHUNK))this.rebuild(state.distance);
+    this.lastState=state;if(this.lost||this.disposed)return;const seed=state.routeSeed??DEFAULT_SEED;if(this.worldKey!==`${seed}:${Math.floor(state.distance/CHUNK)}`)this.rebuild(state.distance,seed);
     const at=state.distance,reduced=this.settings.reducedMotion,sway=reduced?0:Math.sin(state.elapsed*.9)*.035*Math.min(1,state.speed/8);
-    this.camera.position.set(roadCenter(at)+state.lateral,2.5+sway,-at);this.camera.up.set(reduced?0:-state.steer*.045,1,0);this.camera.lookAt(roadCenter(at+35)+state.lateral*.75,2.4,-at-35);
-    this.sky.update(this.camera,state.elapsed,reduced);this.scenery.update(at,this.settings.quality);this.ground.position.set(roadCenter(at),-.05,-at-300);this.water.position.set(roadCenter(at),-.03,-at-300);const district=districtAt(at);this.water.visible=district===1;this.scene.fog.density=district===2?.0028:.0023;
+    const here=localPoint(at,state.lateral,this.origin,seed),ahead=localPoint(at+35,state.lateral*.75,this.origin,seed);this.camera.position.set(here.x,2.5+sway,here.z);this.camera.up.set(reduced?0:-state.steer*.045,1,0);this.camera.lookAt(ahead.x,2.4,ahead.z);
+    this.sky.update(this.camera,state.elapsed,reduced);this.scenery.update(at,this.settings.quality);this.ground.position.set(here.x,-.05,here.z-300);this.water.visible=false;const district=districtInfo(at,seed),fog=[.0030,.0034,.0028,.0032,.0031,.0035,.0028,.0036];this.scene.fog.density=fog[district.previousIndex]+(fog[district.index]-fog[district.previousIndex])*district.blend;this.districtTransition=district;
     this.ribbons.visible=!reduced;this.bloom.strength=this.settings.glow*.62;this.bloom.enabled=this.settings.quality!=='low'&&this.settings.glow>.02;this.wetRoad.beginFrame(state.elapsed);
     this.renderer.info.autoReset=false;this.renderer.info.reset();this.composer.render();this.frameCount++;
   }
-  diagnostics(){const scenic=this.scenery.diagnostics();return{frames:this.frameCount,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,windows:scenic.windows,buildings:scenic.buildings,instances:scenic.instances,chunks:COUNT,lost:this.lost,dpr:this.renderer.getPixelRatio(),reflection:this.wetRoad.diagnostics()};}
+  diagnostics(){const scenic=this.scenery.diagnostics();return{frames:this.frameCount,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,windows:scenic.windows,buildings:scenic.buildings,instances:scenic.instances,chunks:COUNT,origin:{...this.origin},cameraLocal:{x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z},maxInstanceCoordinate:scenic.maxInstanceCoordinate,routeSeed:this.routeSeed,districtTransition:this.districtTransition,landmarks:scenic.landmarks,districtChunks:scenic.districtChunks,lost:this.lost,dpr:this.renderer.getPixelRatio(),reflection:this.wetRoad.diagnostics()};}
   dispose(){if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.resize);this.renderer.domElement.removeEventListener('webglcontextlost',this.contextLost);this.sky.dispose();this.scenery.dispose();this.wetRoad.dispose();this.dash.dispose();this.puddles.dispose();for(const geometry of this.resources)geometry.dispose();for(const material of this.materials)material.dispose();this.composer.passes.forEach(pass=>pass.dispose?.());this.composer.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
