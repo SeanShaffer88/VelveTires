@@ -1,5 +1,7 @@
 # VelveTires Graphics Upgrade — 0.2.0-alpha.1
 
+Historical design record. The graphics upgrade is implemented. [Endless Journey](endless-spec.md) supersedes this version's 2.4 km route wrapping with absolute chunk generation and a shared floating origin. [Serene Ride Tools](serene-spec.md) adds weather and resident-landmark metadata. [ROADMAP.md](../ROADMAP.md) records current beta qualification.
+
 ## Authorized Goal
 Bring the first playable materially closer to the supplied style reference using original graphics. The controller approved this architecture and showed the original graphics mockup before implementation. This is an alpha source update; no release/tag is created.
 
@@ -11,7 +13,7 @@ Bring the first playable materially closer to the supplied style reference using
 - The cockpit implementer owns index.html/style.css/new cockpit assets. No renderer edit changes their files.
 
 ## Resource and Performance Contract
-20 visible 40-meter chunks. Building/detail seeds wrap with the existing 2.4 km route. Fixed instance capacities reject overflow. No per-frame mesh/geometry/texture allocation. Chunk changes refill existing GPU attributes. Resize reuses the same reflection target, changing its size only when dimensions change. Every module disposes its own GPU geometry, materials, textures and render target exactly once; parent disposes composer/renderer.
+20 visible 40-meter chunks. This version originally wrapped building/detail seeds with its 2.4 km route; [Endless Journey](endless-spec.md) supersedes that rule with absolute-index generation. Fixed instance capacities reject overflow. No per-frame mesh/geometry/texture allocation. Chunk changes refill existing GPU attributes. Resize reuses the same reflection target, changing its size only when dimensions change. Every module disposes its own GPU geometry, materials, textures and render target exactly once; parent disposes composer/renderer.
 
 Design budgets: High <=200 submitted draw calls and <=500,000 submitted triangles including main/reflection/post passes; Low <=100 calls. Pixel ratio caps remain 1.5 High / 1 Low. These are acceptance targets until measured in the final browser run. Reflections cost an extra city render, so low mode explicitly trades reflected architecture for lower GPU load.
 

@@ -1,0 +1,36 @@
+import {test as base,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {DEFAULT_SEED,CHUNK_LENGTH,chunkFeatures,districtInfo} from '../../src/world.js';
+export {expect,DEFAULT_SEED,CHUNK_LENGTH,chunkFeatures,districtInfo};
+export const APP_KEY='velvetires.v2',LEGACY_KEY='velvetires.v1',RECOVERY_KEY=APP_KEY+'.recovery',JOURNAL_KEY='velvetires.journal.v1';
+export const test=base.extend({browserGuard:[async({context,page},use,testInfo)=>{
+  const events={errors:[],warnings:[],external:[],failed:[],badResponses:[]},seen=new WeakSet(),origin=new URL(testInfo.project.use.baseURL).origin;
+  function observe(p){if(seen.has(p))return;seen.add(p);p.on('pageerror',e=>events.errors.push(e.message));p.on('console',m=>{if(m.type()==='error')events.errors.push(m.text());if(m.type()==='warning')events.warnings.push(m.text());});}
+  observe(page);context.on('page',observe);
+  context.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==origin)events.external.push(r.url());});
+  context.on('requestfailed',r=>events.failed.push({url:r.url(),failure:r.failure()}));
+  context.on('response',r=>{if(r.status()>=400)events.badResponses.push({url:r.url(),status:r.status()});});
+  await use();await testInfo.attach('browser-events',{body:JSON.stringify(events,null,2),contentType:'application/json'});
+  for(const [kind,values]of Object.entries(events))expect(values,`Unexpected browser ${kind}`).toEqual([]);
+},{auto:true}]});
+export const snapshot=page=>page.evaluate(()=>window.velvetires);
+export async function until(page,predicate,message){await expect.poll(async()=>predicate(await snapshot(page)),{message}).toBe(true);}
+export async function openGame(page){await page.goto('/',{waitUntil:'load'});await expect.poll(()=>page.evaluate(()=>!!window.velvetires),{message:'Game startup must complete; installed Chrome with WebGL2 is required.'}).toBe(true);await expect(page.locator('#error'),'WebGL2 graphics must initialize; unsupported graphics is a failure, not a skip.').toBeHidden();await until(page,s=>s.graphics?.frames>0&&!s.graphics.lost,'Real WebGL scene must render.');}
+export function savedRide(distance=300,routeSeed=DEFAULT_SEED,settings={}){return{version:2,settings:{volume:.35,sound:true,reducedMotion:false,quality:'high',glow:.65,...settings},checkpoint:{distance,totalDistance:distance,routeSeed}};}
+export async function seedStorage(context,records){await context.addInitScript(records=>{for(const[key,value]of Object.entries(records))if(localStorage.getItem(key)===null)localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));},records);}
+export async function begin(page){await page.locator('#begin').click();await until(page,s=>s.mode==='riding','Ride begins');}
+export async function tools(page){await page.getByRole('button',{name:'Ride Tools',exact:true}).click();await expect(page.getByRole('dialog',{name:'Ride Tools',exact:true})).toBeVisible();}
+export async function back(page){await page.getByRole('button',{name:'Back to the Ride',exact:true}).click();await expect(page.locator('#ride-tools')).not.toBeVisible();}
+export async function configure(page,values){await page.locator('#settings-open').click();await expect(page.getByRole('dialog',{name:'Ride Settings',exact:true})).toBeVisible();if('reducedMotion'in values)await page.locator('#motion').setChecked(values.reducedMotion);if('quality'in values)await page.locator('#quality').selectOption(values.quality);if('glow'in values)await page.locator('#glow').fill(String(values.glow));await page.getByRole('button',{name:'Back to the View',exact:true}).click();}
+export async function frozen(page){const a=await snapshot(page);await page.waitForTimeout(150);const b=await snapshot(page);expect(b.distance).toBe(a.distance);expect(b.graphics.frames).toBe(a.graphics.frames);expect(b.graphics.reflection.totalPasses).toBe(a.graphics.reflection.totalPasses);expect(b.music.noteCount).toBe(a.music.noteCount);expect(b.heldInputs).toBe(0);expect(['suspended','uninitialized']).toContain(b.audioState);return b;}
+export function budget(g,high=true){expect(g.calls).toBeLessThanOrEqual(high?200:100);expect(g.triangles).toBeLessThanOrEqual(500000);expect(g.chunks).toBe(20);expect(g.dpr).toBeLessThanOrEqual(high?1.5:1);expect(g.reflection.width).toBeLessThanOrEqual(768);expect(g.reflection.height).toBeLessThanOrEqual(512);expect(g.reflection.samples).toBe(0);expect(g.reflection.enabled).toBe(high);expect(g.reflection.passes).toBe(high?1:0);expect(g.maxInstanceCoordinate).toBeLessThan(2048);expect(Math.abs(g.cameraLocal.z)).toBeLessThanOrEqual(40.01);}
+export function canonical(g){for(const target of g.reveals.targets){const resident=g.residentLandmarks.find(x=>x.id===target.id);expect(resident).toBeTruthy();expect(target.halo).toEqual(resident.anchor);expect(target.target).toEqual(resident.anchor);}expect(g.reveals.targets.length).toBeLessThanOrEqual(3);}
+export function landmarkFixture(minimum=0,seed=DEFAULT_SEED){for(let chunk=Math.ceil(minimum/40);chunk<Math.ceil(minimum/40)+400;chunk++){const f=chunkFeatures(chunk,seed);if(f.landmark!=='none'&&f.landmark!=='fountain')return{distance:Math.max(0,chunk*40+23-35),chunk,feature:f};}throw new Error('No deterministic resident landmark fixture.');}
+export async function installPhotoAudit(context,{fail=false,pending=false}={}){await context.addInitScript(({fail,pending})=>{
+  const active=new Set(),create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),original=HTMLCanvasElement.prototype.toBlob;let created=0,revoked=0,media=0,release=null,encodes=0,maxEncodes=0;
+  URL.createObjectURL=b=>{const u=create(b);active.add(u);created++;return u;};URL.revokeObjectURL=u=>{active.delete(u);revoked++;return revoke(u);};
+  for(const key of['getDisplayMedia','getUserMedia'])if(navigator.mediaDevices?.[key])navigator.mediaDevices[key]=()=>{media++;return Promise.reject(new Error('Unexpected media capture.'));};
+  if(fail||pending)HTMLCanvasElement.prototype.toBlob=function(callback,...args){encodes++;maxEncodes=Math.max(maxEncodes,encodes);if(fail){encodes--;queueMicrotask(()=>callback(null));return;}return original.call(this,blob=>{release=()=>{release=null;encodes--;callback(blob);};},...args);};
+  Object.defineProperty(window,'__photoAudit',{get:()=>({active:active.size,created,revoked,media,encodes,maxEncodes,ready:!!release})});window.__releasePhoto=()=>release?.();
+},{fail,pending});}
+export async function photoPixels(page,file){const bytes=await readFile(file);expect(bytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20);expect(width).toBeLessThanOrEqual(1920);expect(height).toBeLessThanOrEqual(1080);expect(width*height).toBeGreaterThan(1000);const bins=await page.evaluate(async data=>{const image=new Image();image.src=data;await image.decode();const c=document.createElement('canvas');c.width=100;c.height=60;const ctx=c.getContext('2d');ctx.drawImage(image,0,0,100,60);const colors=new Set(),values=ctx.getImageData(0,0,100,60).data;for(let i=0;i<values.length;i+=4)colors.add(`${values[i]>>4},${values[i+1]>>4},${values[i+2]>>4}`);return colors.size;},'data:image/png;base64,'+bytes.toString('base64'));expect(bins).toBeGreaterThan(10);return{width,height,bins};}

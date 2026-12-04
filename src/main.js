@@ -89,6 +89,11 @@ function toggleHUD(){hudHidden=!hudHidden;$('game').classList.toggle('hud-hidden
 $('hud').addEventListener('click',toggleHUD);$('show-hud').addEventListener('click',toggleHUD);
 const mapping={KeyW:'accelerate',ArrowUp:'accelerate',KeyS:'brake',ArrowDown:'brake',Space:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
 window.addEventListener('keydown',(event)=>{
+  if(event.key==='Tab'&&!$('pause-overlay').hidden&&!$('settings').open&&!$('ride-tools').open){
+    const actions=[$('resume'),$('restart')].filter(button=>!button.disabled&&button.getClientRects().length);
+    if(actions.length){event.preventDefault();const current=actions.indexOf(document.activeElement),next=current<0?(event.shiftKey?actions.length-1:0):(current+(event.shiftKey?-1:1)+actions.length)%actions.length;actions[next].focus();}
+    return;
+  }
   if($('settings').open || $('ride-tools').open || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName))return;
   if(lookActive&&state.autodrive&&!settings.reducedMotion&&state.mode==='riding'&&['KeyI','KeyJ','KeyK','KeyL'].includes(event.code)){event.preventDefault();lookKeys.add(event.code);return;}
   if(event.target.tagName==='BUTTON' && ['Space','Enter'].includes(event.code))return;

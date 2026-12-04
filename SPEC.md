@@ -1,7 +1,7 @@
-# VelveTires — First Playable Specification
+# VelveTires Specification
 
 ## Objective
-Create a relaxing, offline-capable browser motorcycle game inspired by the supplied seven-second aesthetic reference and the endless driving concept. The user approved this direction by requesting creation under the name VelveTires. This is an alpha prototype, not a tagged release.
+Create a relaxing, offline-capable browser motorcycle game inspired by the supplied seven-second aesthetic reference and the endless driving concept. The user approved this direction by requesting creation under the name VelveTires. The approved content is implemented. The current scope qualifies the existing game for `0.5.0-beta.1` through [ROADMAP.md](ROADMAP.md). It does not add mechanics or authorize a stable release/tag.
 
 ## Design Contract
 Real first-person 3D road motion through a gothic city; crimson horizon, blue moon, amber windows, cyan/red road ribbons, analog motorcycle cockpit. The view fills the viewport; sparse HTML controls remain legible. The design mockup was shown before gameplay implementation. Motion is gentle, collision-free and forgiving. No countdown, score pressure or required objectives.
@@ -25,7 +25,7 @@ Dependencies flow app to reusable logic/platform modules. No backend, telemetry,
 7. Build uses locally installed Node, produces a bundled dist and portable launcher/server package. Unit, static and real-browser verification are recorded honestly.
 
 ## Commands
-`npm ci --ignore-scripts`; `npm run check`; `npm test`; `npm run build`; `npm run package`; `node server.mjs --no-open --port 4173`.
+With pinned dependencies and Chrome already installed: `npm run check`; `npm test`; `npm run build`; `npm run test:browser`; `npm run package`; `node server.mjs --no-open --port 4173`.
 
 ## Implementation Order
 Pure simulation/settings; renderer and cockpit; app lifecycle/audio; build/package; independent browser and artifact audit. No new service, installer, native wrapper or release tag.
@@ -41,3 +41,11 @@ The approved 0.4.0-alpha.1 scope is in [docs/serene-spec.md](docs/serene-spec.md
 
 ## Browser Return Recovery
 The 0.4.1-alpha.1 lifecycle correction follows [docs/browser-return-spec.md](docs/browser-return-spec.md). Actual cached restoration never resumes simulation or audio automatically, including closing retained dialogs. Existing appearance, world, physics, storage formats and audio engine remain unchanged.
+
+## Beta Readiness
+
+[ROADMAP.md](ROADMAP.md) is the canonical status record. [Beta testing](docs/beta-testing.md) defines launch, repeatable checks, the independent ten-minute cruise, defect reports, and browser-data backup/rollback. Later specifications supersede earlier route and lifecycle details.
+
+Qualification targets verified Windows desktop Chrome/WebGL 2 with installed Node.js 22.12 or newer. Mobile viewport/touch emulation is experimental. Other browsers, physical devices, speaker quality, screen-reader certification, universal FPS/GPU duration, and subjective relaxation remain unqualified. No new dependency, engine migration, runtime service, telemetry, or mechanic belongs to this pass.
+
+Beta candidacy requires static/unit/build/integration checks, demonstrated blocker fixes, bounded resource soak, documented provenance/support/limits, independently extracted portable and source artifacts with hashes, final independent review, and passing merged-main CI. Record results against frozen source; do not mark gates complete based only on this specification.

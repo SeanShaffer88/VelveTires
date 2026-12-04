@@ -1,0 +1,96 @@
+# Test the VelveTires Beta Candidate
+
+Use this guide to check the game, report a defect, or change versions without overwriting saved data. [ROADMAP.md](../ROADMAP.md) records the required gate status.
+
+## Supported Test Setup
+
+The qualification target is Windows desktop Chrome with WebGL 2 and installed Node.js 22.12 or newer. Record exact versions and the graphics backend. Mobile viewport/touch emulation is experimental. Other browsers, operating systems, and physical mobile devices are unqualified.
+
+Use an isolated browser profile for automation, not a signed-in personal profile. Do not access unrelated site data or introduce external requests, camera, microphone, screen capture, or uploads.
+
+## Launch a Portable Copy
+
+1. Extract the supplied archive into a new folder and check its supplied SHA256 checksum.
+2. Double-click **Start-VelveTires.cmd**. Keep the server console open.
+3. Open its printed local address, normally `http://127.0.0.1:4173`.
+4. Choose **Begin Your Ride**, test manual controls, then return to Autodrive.
+5. Close the console or press Ctrl+C when finished.
+
+If the port is occupied, run `node server.mjs --port 4174` from the extracted folder. A different port has separate browser storage; an empty save there does not mean the original was lost. Do not open `index.html` directly. The package needs no npm install or Internet connection once Node and Chrome are available.
+
+## Run Repeatable Checks
+
+Use the checkout's pinned, installed dependencies and installed Chrome. Run from the repository root:
+
+```sh
+npm run check
+npm test
+npm run build
+npm run test:browser
+npm run package
+```
+
+The browser suite owns a production-build server at `127.0.0.1:4276` and isolated browser contexts. `VELVETIRES_TEST_PORT` selects another test port. An occupied server is not reused. Missing Chrome, WebGL, or `dist/index.html` is a setup failure. Do not run a browser installer or change dependency versions to bypass a failure.
+
+Keep exit codes, failed assertions, and environment details. Deliberately induced failures need separate labels. A synthetic lifecycle event does not prove a real cached return.
+
+## Check the Ride
+
+Verify these behaviors in the prepared artifact:
+
+- Begin, manual throttle/steering/brake, Autodrive, Scenic Rest, pause/resume, sound, and HUD work.
+- Pausing or hiding freezes travel and sound. Resume does not jump or retain held input.
+- Settings and Ride Tools are keyboard reachable, have meaningful names, keep visible focus, and close with Escape. Paused controls must not tab behind their overlay.
+- A real cached Back/Forward return has `pageshow.persisted=true` and requires Continue. Closing retained dialogs does not restart the ride.
+- Clear/Rain/Fog/Light Snow change view and ambience without changing handling. Reduced Motion stops moving precipitation and recenters look.
+- Look stays bounded and recenters on manual control. Touch driving and look gestures remain separate.
+- Photo export creates a decoded, nonblank PNG within 1920×1080. Download is explicit; cockpit/UI are excluded.
+- Nearby actual resident landmarks enter the journal once. Reload retains cards, weather preference, route seed, and checkpoint.
+- Unsupported/future saves remain untouched. Denied/conflicting storage leaves the ride usable and explains that it cannot save.
+- The old 2,400 m boundary stays continuous. Far-distance checks keep finite local coordinates and aligned road/reflection geometry.
+
+Inspect desktop and small/short layouts. Viewport emulation does not establish physical touch hardware, speaker quality, or screen-reader compatibility.
+
+## Extended Cruise Gate
+
+Run an independent ten-minute actual Chrome cruise on the final candidate. Do not replace wall-clock riding with simulated time jumps. Keep the browser active and record elapsed time, route progress, quality, and graphics backend.
+
+After warmup, sample geometry/texture counts, submitted calls/triangles, audio voices, and pending work. Switch high/low quality. Pause and confirm that travel/render/audio scheduling freeze, then explicitly resume. Inspect console/network results. Resources should plateau instead of growing with distance.
+
+Budgets remain: high at most 200 submitted calls, low at most 100, at most 500,000 submitted triangles, eleven audio voices, one reflection target at most 768×512, and pixel ratio at most 1.5. Report timing conditions; automated/software-rendered results do not qualify universal FPS or hardware GPU duration.
+
+## Back Up and Roll Back
+
+Saved state belongs to the browser profile and exact local origin, outside the extracted folder. Close other game tabs before exporting or changing versions. In Chrome developer tools, open **Application > Local Storage**, select only the VelveTires origin, and privately copy existing values for these keys:
+
+- `velvetires.v2`
+- `velvetires.v2.recovery`
+- `velvetires.v1`
+- `velvetires.v1.recovery`
+- `velvetires.journal.v1`
+
+Keep key names, raw values, origin, and build version together. Missing keys are allowed; do not create them for backup. Do not export other site data, cookies, or credentials. Backups can reveal route history/preferences; do not attach them to public reports by default.
+
+Keep the previous portable folder/archive intact. To roll back, stop the current server, close its game tabs, and launch the previous copy. Use a separate browser profile or port when compatibility is uncertain. Do not automatically restore old values, clear newer saves, rewrite future schemas, or run old/new builds against the same live data. Preserve originals and seek a targeted recovery plan if the older build cannot read them.
+
+## Report a Defect
+
+Copy this template with relevant, nonprivate evidence:
+
+```text
+Build/version and source commit, if known:
+Portable ZIP SHA256, if known:
+Windows / Chrome / Node versions:
+Viewport, quality, Reduced Motion, graphics backend:
+Steps to reproduce:
+Expected behavior:
+Actual behavior:
+Always reproducible or intermittent:
+Relevant redacted error text:
+```
+
+Mention whether the issue survives a fresh isolated profile. Do not clear your ordinary save to test this. Screenshots, exported photos, complete storage backups, and personal audio are not required. Remove private content before sharing evidence.
+
+## Qualification Limits
+
+Beta readiness means the recorded functional, integration, packaging, and bounded-soak gates pass on the stated setup. It does not certify physical-device performance, speaker quality, screen readers, accessibility conformance, other browsers, subjective relaxation, or stable-release quality. No new mechanic, engine, account service, or telemetry belongs to this pass.
