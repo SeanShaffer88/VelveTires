@@ -1,12 +1,19 @@
 name: Checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 jobs:
   verify:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -16,3 +23,44 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run package
+      - name: Record exact Windows build provenance
+        run: node scripts/ci-dist.mjs write
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: |
+            dist/
+            artifacts/transfer-manifest.json
+          if-no-files-found: error
+  browser:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-dist
+          path: .
+      - name: Verify exact same-run Windows assets before browser execution
+        run: node scripts/ci-dist.mjs verify
+      - name: All browser acceptance cases with installed Chrome (no downloads or rebuild)
+        env:
+          VELVETIRES_TEST_SOFTWARE: '1'
+        run: npm run test:browser
+      - name: Retain browser acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-acceptance
+          path: |
+            playwright-report/
+            test-results/browser/
+          if-no-files-found: error
