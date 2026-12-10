@@ -1,5 +1,12 @@
 # VelveTires
 
+Take an endless nighttime motorcycle ride without traffic, score, or a timer.
+
+Beta tested with desktop Chrome on Windows. The public repository provides source; the local launch needs Node.js. No GitHub Release is posted.
+
+<details>
+<summary>Full guide and reference</summary>
+
 An endless midnight motorcycle daydream. Ride through lantern streets beneath a crimson sky and a blue moon. No timer, crashes, score, traffic or finish line.
 
 The recommended game is beta-qualified as `0.5.0-beta.1` as of runtime commit `4d14a2913aaec7d05baadd1247ecbb690d47e9e1`. All 78 unit checks, static checks for twenty JavaScript files, 49 browser cases, independent portable/source correspondence checks, and a 600.294-second actual Chrome cruise passed. PR and merged-main CI passed. All gates in [ROADMAP.md](ROADMAP.md) are complete; see [qualification evidence](docs/beta-readiness-evidence.md) and [beta testing](docs/beta-testing.md). Refreshed delivery archives and checksums are recorded in the external delivery report. This is beta qualification, not a stable-release claim.
@@ -69,3 +76,5 @@ All art/geometry/code/sound are original to this project. The supplied reference
 
 ## Returning from Another Page
 If the browser restores VelveTires from its back/forward cache, an active or paused ride returns paused and silent. Choose Resume to continue. Retained Settings or Ride Tools dialogs stay open; closing them shows Resume instead of restarting the ride. A ride that had not begun remains ready. Hidden returns defer focus and view reconciliation until visible. If retained graphics are unavailable, reload the page.
+
+</details>
